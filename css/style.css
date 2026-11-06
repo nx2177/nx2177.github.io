@@ -67,6 +67,7 @@ a{color:var(--accent)}
 .hs-laptop::after{inset:-40%;filter:blur(12px)}
 .hs-stone{left:63%;top:46.8%;width:6.4%;height:7%}
 .hs-shell{left:68.6%;top:48.2%;width:5.8%;height:7%}
+.studio-hint{text-align:center;margin:6px auto 0;padding:0 16px;font-size:13px;letter-spacing:.5px;color:var(--muted);font-style:italic}
 
 /* Essays / writing */
 .essay h3{font-size:22px;margin-bottom:6px}
