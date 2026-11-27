@@ -884,6 +884,23 @@ function progressNote() {
   const stage = state.cleared ? '已通关' : state.stage === 'explore' ? (cond('full') ? '登记表已填满' : state.book ? '探索中' : '还没捡笔记本') : state.stage;
   return `${stage}；推完的线：${done || '无'}；推断 ${state.deds.length} 条；记忆 ${state.memories.length} 段；游戏内 ${Math.round(state.playT / 60)} 分钟`;
 }
+// what the game looked like when the feedback was written (the player doesn't see this)
+function feedbackSnapshot() {
+  const lines = { name: '①', male: '②', noble: '③', era: '④', gift: '⑤', leiHand: '⑥', apart: '⑦' };
+  return {
+    stage: state.stage, cleared: !!state.cleared, lang: LANG,
+    where: zh(inCoffin() ? tr('棺里') : zoneOf(P.feet.x, P.feet.z)),
+    looking: inspector.open ? [inspector.A, inspector.B].filter(Boolean).map(k => zh(thingName(k))) : [],
+    notebookOpen: !!notebook.isOpen,
+    recentCmp: recentCmp.map(c => ({ an: c.an, bn: c.bn, r: c.r })),
+    thoughts: state.thoughts.slice(-3).map(x => zh(x.t)),
+    fills: Object.entries(state.fills).map(([f, v]) => v === 'q' ? f + '?' : f),
+    deds: state.deds.map(d => zh(S.DEDUCTIONS[d.id]?.t || d.id) + (state.struck[d.id] ? '（划掉）' : '')),
+    lines: Object.entries(lines).filter(([id]) => has(id)).map(([, n]) => n).join(''),
+    memories: state.memories, hintLv: state.hintLv,
+    sessionSec: T.activeThisSession(), gameSec: Math.round(state.playT),
+  };
+}
 {
   const fb = $id('fb'), text = $id('fb-text'), who = $id('fb-who'), send = $id('fb-send'), msg = $id('fb-msg');
   const close = () => { fb.hidden = true; };
@@ -894,7 +911,7 @@ function progressNote() {
   send.onclick = async () => {
     const t = text.value.trim(); if (!t) { msg.textContent = tr('先写点什么再提交'); text.focus(); return; }
     send.disabled = true; msg.textContent = tr('正在发送…');
-    const ok = await T.sendFeedback(t, who.value.trim(), progressNote());
+    const ok = await T.sendFeedback(t, who.value.trim(), progressNote(), feedbackSnapshot());
     if (ok) { msg.textContent = tr('收到了，谢谢'); text.value = ''; setTimeout(close, 2000); }
     else { msg.textContent = tr('没发出去，网络好像不通，过一会儿再试试'); send.disabled = false; }
   };
@@ -1773,8 +1790,9 @@ function rowDone(row) {
 // every comparison the player makes is logged with what came of it (quiet re-checks are not the player's doing)
 function runCompare(A, B, quiet) {
   const r = runCompare0(A, B, quiet);
-  if (!quiet) T.track('cmp', { a: A, b: B, an: zh(thingName(A)), bn: zh(thingName(B)), r });
+  if (!quiet) { const d = { a: A, b: B, an: zh(thingName(A)), bn: zh(thingName(B)), r }; T.track('cmp', d); recentCmp.push(d); if (recentCmp.length > 5) recentCmp.shift(); }
 }
+const recentCmp = [];
 function runCompare0(A, B, quiet) {
   if (!quiet) { tutDid('compare'); sayFresh(); }
   if ([A, B].includes('a:huzi') && [A, B].includes('n:pH') && !state.tut.includes('guide-huzi')) { state.tut.push('guide-huzi'); save(); renderTut(); }
@@ -2295,7 +2313,7 @@ function stuck() {
   let lv = state.hintLv[topic.id] || 0;
   while (lv < topic.lv.length - 1 && (topic.lv[lv].skip || []).length && topic.lv[lv].skip.every(cond)) lv++;
   lv = Math.min(lv, topic.lv.length - 1);
-  state.hintLv[topic.id] = lv + 1; state.lastHint = state.playT; save(); T.track('hint', { id: topic.id, lv: lv + 1 });
+  state.hintLv[topic.id] = lv + 1; state.lastHint = state.playT; save(); T.track('hint', { id: topic.id, lv: lv + 1, t: zh(topic.lv[lv].t) });
   say([topic.lv[lv].t]);
 }
 const sayBusy = () => !$('say').hidden;

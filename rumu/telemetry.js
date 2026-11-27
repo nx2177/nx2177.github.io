@@ -33,19 +33,20 @@ export function flush(beacon = false) {
 }
 
 // feedback goes straight out and says whether it arrived
-export async function sendFeedback(text, contact, progress) {
+export async function sendFeedback(text, contact, progress, snapshot) {
   if (OFF) { console.log('[feedback, not sent in dev]', text, contact, progress); return true; }
   let c = {}; try { c = ctx() || {}; } catch (e) {}
-  const ev = [{ n: 'feedback', t: Date.now(), pt: Math.round(c.pt || 0), st: c.st || '', d: { text, contact, progress } }];
+  const ev = [{ n: 'feedback', t: Date.now(), pt: Math.round(c.pt || 0), st: c.st || '', d: { text, contact, progress, snap: snapshot } }];
   try { const r = await fetch(ENDPOINT + '/e', { method: 'POST', body: body(ev), headers: { 'Content-Type': 'text/plain' } }); return r.ok; }
   catch (e) { return false; }
 }
 
 // active time: the page is in front and the player touched a key or the mouse in the last 60 s
-let lastInput = Date.now(), active = 0, playing = false;
+let lastInput = Date.now(), active = 0, sessionActive = 0, playing = false;
+export const activeThisSession = () => sessionActive;
 export function setPlaying(v) { playing = v; }
 for (const e of ['keydown', 'mousemove', 'mousedown', 'wheel', 'touchstart', 'pointermove']) addEventListener(e, () => { lastInput = Date.now(); }, { passive: true, capture: true });
-setInterval(() => { if (playing && !document.hidden && Date.now() - lastInput < 60000) active++; }, 1000);
+setInterval(() => { if (playing && !document.hidden && Date.now() - lastInput < 60000) { active++; sessionActive++; } }, 1000);
 setInterval(() => { if (active > 0) { track('hb', { a: active }); active = 0; } flush(); }, 60000);
 addEventListener('visibilitychange', () => { if (document.hidden) { if (active > 0) { track('hb', { a: active }); active = 0; } flush(true); } });
 addEventListener('pagehide', () => { if (active > 0) { track('hb', { a: active }); active = 0; } flush(true); });
