@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en" data-title-en="In Conversation with Vivian Li: Data, Deployment, and the Future of Robotics — Nan Xiao" data-title-zh="对话Vivian Li：机器人行业的数据、落地与未来 — Nan Xiao">
+<head>
+<script>(function(){try{var s=localStorage.getItem("nx-lang");var l=(s==="zh"||s==="en")?s:([].concat(navigator.languages||[],[navigator.language||""]).some(function(x){return x&&/^zh\b/i.test(x)})?"zh":"en");document.documentElement.setAttribute("data-lang",l);}catch(e){document.documentElement.setAttribute("data-lang","en");}})();</script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>In Conversation with Vivian Li: Data, Deployment, and the Future of Robotics — Nan Xiao</title>
+<meta name="description" content="Interview notes with Vivian Li, Marketing Operations Lead at an a16z-backed robotics startup.">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <div class="site-title"><a href="../index.html">Nan Xiao</a></div>
+    <div class="sub"><span class="t-en">A life in pursuit of freedom, truth, and beauty.</span><span class="t-zh">一生追求自由、真理与美。</span></div>
+  </header>
+  <nav class="main">
+    <a href="../index.html"><span class="t-en">Home</span><span class="t-zh">首页</span></a>
+    <a href="../writing.html" class="active"><span class="t-en">Writing</span><span class="t-zh">写作</span></a>
+    <a href="../reading.html"><span class="t-en">Reading</span><span class="t-zh">阅读</span></a>
+    <a href="../photos.html"><span class="t-en">Photos</span><span class="t-zh">摄影</span></a>
+    <a href="../engineering-work.html"><span class="t-en">Engineering Work</span><span class="t-zh">工程作品</span></a>
+  </nav>
+
+  <article class="post-body t-en" lang="en">
+    <h1>In Conversation with Vivian Li: Data, Deployment, and the Future of Robotics</h1>
+    <div class="meta">November 2026 · Interview</div>
+
+    <p>Hi everyone! For this interview, I&#x27;m joined by a heavyweight guest: Vivian Li, Marketing Operations Lead at an a16z-backed robotics startup.</p>
+    <p>I didn&#x27;t know much about robotics before, and her insights gave me an overview of the whole industry 🤯👍</p>
+    <p>First, she believes the biggest bottleneck in robotics is data. Large models can feed on the entire internet, but robots need huge amounts of real-world physical data, and supply is nowhere near keeping up with demand. That&#x27;s why many robotics companies do data collection alongside model deployment and evaluation.</p>
+    <p>Vivian said: “It&#x27;s like how traditional Chinese medicine diagnoses a patient by looking, listening, asking, and taking the pulse. We do model evaluation too. If I&#x27;m going to write you a prescription for data, I first have to figure out what&#x27;s wrong with your model. I help you pinpoint the problem; along the way, we train your model on our data, and if it still isn&#x27;t performing well enough, we can write you a prescription just like a TCM doctor: use more of our data.”</p>
+    <p>I followed up with a fairly pointed question: “How do you make sure your benchmark isn&#x27;t biased? The data is yours and the benchmark is yours. You sell both. How do you keep people from suspecting you&#x27;ve tweaked the benchmark to make your own data look better?”</p>
+    <p>Vivian said they&#x27;re still exploring this. One approach is research partnerships with universities, so academia can make a more neutral judgment.</p>
+    <p>She also described the data–model–deployment flywheel. Deploying models in factories not only proves the data is useful, it also collects failure data from real scenarios. That precious real-world data is then used to train the model, closing the loop.</p>
+    <p>I asked Vivian when we&#x27;ll have a home robot that can handle all the housework. She said real deployment has to satisfy three things at once: success rate, efficiency, and safety. Being able to do the task isn&#x27;t enough; it also has to do it fast. In her words: “If it takes forever to wash one bowl, my mom will be standing next to it getting impatient, saying this robot is worse than me.” With elderly people and children at home, safety is the bottom line. So home robots are still a long way off, while industrial settings already have quite a few deployments. Many motions in a factory are preset (you might only need pick and place), and the factory environment doesn&#x27;t change much, whereas every home is very different.</p>
+    <p>She thinks the riskiest part for the industry is the bet on whether customers will actually pay once the robot is built, and the bet on whether the design can truly produce a robot that generalizes. Take the home: every household is different, so you&#x27;re betting your housework robot can generalize on its own across different settings. You still need business insight, or you&#x27;ll spend a lot of money developing for a scenario nobody needs.</p>
+    <p>I also asked about AI&#x27;s impact on robotics, and Vivian offered a line of dark humor: “Everyone has been waiting for robotics&#x27; ChatGPT moment. What arrived instead was ChatGPT&#x27;s robotics moment.” Using general-purpose foundation models to drive robots directly (agentic robotics) is already a hot direction. At CoRL this year, she found that many people were using AI for zero-shot. Generalization is a very sexy topic. But not every company is chasing it. Does a robot need a general-purpose brain that can do everything, or is doing well in a specific scenario enough? The industry hasn&#x27;t reached a consensus.</p>
+    <p>I then asked whether robotics research could start from humans themselves. For example, why can our hands grasp things so dexterously? You never notice it in daily life, but once you try to get a machine to do it, you realize how hard it is. We humans don&#x27;t really understand ourselves that well. Vivian mentioned a line she once read: “The goal isn&#x27;t to study how humans can become more like robots, but how robots can become more like humans.” So might the next breakthrough in robotics come from some animal, or from knowledge borrowed from other industries? Let&#x27;s wait and see.</p>
+    <p>We also talked about how world models fit with robotics. Vivian sees world models mainly as simulation, that is, accurately predicting the physical world. Real-to-sim-to-real: retarget the real world onto virtual objects, swap in many environments and scenarios in the virtual world, and test robots at a lower cost. I asked whether there&#x27;s still a big gap between world models and the real world. She said there is definitely some gap, especially in friction, touch, torque… and in deformable objects, like very soft clothing: how do you simulate those? These are the problems researchers are working to crack.</p>
+    <p>In the end, I think the robotics industry is still at an early, exploratory stage, and with AI&#x27;s help it has great potential. As Vivian put it, everyone is still feeling their way forward, like sailing a ship on the open sea.</p>
+    <p>I hope that in our lifetime we&#x27;ll see the day robotics truly lives up to Li Bai&#x27;s line: “A day will come to ride the long wind and break the waves; then I&#x27;ll hoist my cloud-white sail and cross the vast sea.”</p>
+    <p>Friends working on robotics and embodied AI, feel free to share your thoughts in the comments 👇</p>
+    <p class="note">Originally published in Chinese on <a href="https://lnkd.in/p/eSDE-sXa">LinkedIn</a>; English translation.</p>
+  </article>
+
+  <article class="post-body t-zh" lang="zh-Hans">
+    <h1>对话Vivian Li：机器人行业的数据、落地与未来</h1>
+    <div class="meta">2026年11月 · 访谈</div>
+
+    <p>大家好！这期采访有请我们的重磅嘉宾Vivian Li ——a16z 系机器人 startup的Marketing Operations Lead</p>
+    <p>我之前不太了解机器人，我觉得她的分享让我对机器人行业有了一个整体的overview🤯👍</p>
+    <p>首先她认为机器人最大的bottleneck在于数据。大模型可以吃整个互联网，机器人却需要大量真实物理世界的数据，现在供给远远跟不上需求。所以很多机器人公司同时做数据采集和模型部署、评测。</p>
+    <p>Vivian说：“这个就像中医望闻问切诊断一样，我们也会做模型的 evaluation。比如我要给你开数据的处方，就要先判断你的模型有什么问题。我帮你定位出问题；定位的过程中用我们的数据来训练你的模型，发现表现不够好，这时候我们就可以像中医一样给你开个方子：你要多用我们的数据。”</p>
+    <p>我追问了一个挺尖锐的问题，“你怎么保证你的 benchmark 没有 bias？数据是你的，benchmark 也是你的，你既卖数据又卖 benchmark，怎么让别人不怀疑你在 benchmark 上动了手脚，让自己的数据显得更好？”</p>
+    <p>Vivian说这块他们也在探索，有一个办法是跟高校做科研合作，让高校做一个更中立的判断。</p>
+    <p>她还提到了数据-模型-部署的循环飞轮。把模型部署进工厂，不仅可以证明数据的有用性，还可以在真实场景中收集失败数据，再拿这些珍贵的真实场景数据来训练模型，形成闭环。</p>
+    <p>我问Vivian，我们什么时候才能有个能包揽所有家务的家庭机器人呢？她说，落地要同时满足三件事：成功率、效率、安全。光能做还不够，还得做得快。她说：“如果它慢吞吞地洗一个碗，我妈就会在旁边干着急，说这机器人还不如我呢。”家庭里有老人和小孩，安全更是底线。所以家庭场景还很远，工业场景反而已经有不少落地。工厂里很多动作是预设好的，比如你只需要 pick and place，工厂场景的变化也不多；但每个家庭的环境都非常不一样。</p>
+    <p>她认为整个行业最risky 的地方在于，要赌把机器人做出来之后客户到底会不会买单；还要赌这个设计中是否真能做出一个generalize 的机器人。比如家庭场景，不同家庭环境不一样，你就要赌你的家务机器人可以自主地在不同场景generalize。所以还是要结合商业洞察，不然会花很多钱去研发一个没有用的场景。</p>
+    <p>我还问了AI对机器人行业的影响，Vivian说了句很黑色幽默的话： “大家一直在等机器人行业的 ChatGPT moment，结果等来的是 ChatGPT 的机器人 moment。”用通用大模型直接驱动机器人做任务（agentic robotics），已经是很热的方向。她这次去 CoRL，发现很多人都在用AI做 zero-shot。generalization 是个很 sexy 的 topic。不过也不是所有公司都在追求 generalization。机器人到底需要一个什么都会的通用大脑，还是在特定场景做好就足够了？业内尚无定论。</p>
+    <p>我又提到机器人的研究是不是可以从人类自身入手，比如手为什么可以这么灵活地抓东西？你平时都没注意过，但一旦要让机器做这个事就会发现很艰难。我们人类都没有很了解我们自己。Vivian提到她看过一句话说“不是研究人怎么更像机器人，而是研究机器人怎么更像人”。所以未来机器人的突破会不会来自某种动物，或者来自跨行业的知识？让我们拭目以待。</p>
+    <p>我们还谈到World Model是怎么跟机器人结合起来的。Vivian觉得 World Model主要是 simulation，也就是准确地预测物理世界， real-to-sim-to-real，把真实世界 retarget 到虚拟的物体，在虚拟世界里可以换很多环境场景，用更低的成本去测试机器人。我问，世界模型跟现实世界是否还有很大差距？她说肯定是有一定差距的，尤其是摩擦力，触觉，扭矩……还有一些易变形的物体，比如很软的衣物，怎么去模拟出来。这些是 researcher 们在攻克的问题。</p>
+    <p>最后，我觉得机器人行业目前还尚在早期探索阶段，有了AI的助力，在未来有很大潜力。正如Vivian所言，现在大家都在摸索，犹如在大海里开船。</p>
+    <p>希望在我们有生之年能看到人类在机器人领域“长风破浪会有时，直挂云帆济沧海”的那一天吧。</p>
+    <p>欢迎做机器人和具身智能的朋友在评论区交流👇</p>
+    <p class="note">原文首发于<a href="https://lnkd.in/p/eSDE-sXa">领英</a>。</p>
+  </article>
+
+  <footer class="site-footer">
+    © 2026 Nan Xiao · <a href="mailto:nx2177@columbia.edu"><span class="t-en">Email</span><span class="t-zh">邮件</span></a> · <a href="https://github.com/nx2177">GitHub</a> · <a href="https://linkedin.com/in/nan-xiao-bb4805327">LinkedIn</a>
+  </footer>
+</div>
+<script src="../js/lang.js"></script>
+</body>
+</html>
