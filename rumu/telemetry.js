@@ -32,7 +32,7 @@ const once = new Set();
 // whose network can't reach the collector (e.g. in mainland China) loses nothing: it all goes out on a
 // later visit that can. Each event carries its own id, so sending one twice is harmless (the collector
 // keeps the first).
-const OUTBOX = 'rumu_outbox', MAX_KEPT = 3000, BATCH = 20;
+const OUTBOX = 'rumu_outbox', MAX_KEPT = 10000, BATCH = 20;
 let outbox = [];
 try { outbox = JSON.parse(localStorage.getItem(OUTBOX) || '[]'); if (!Array.isArray(outbox)) outbox = []; } catch (e) { outbox = []; }
 const keep = () => { if (outbox.length > MAX_KEPT) outbox.splice(0, outbox.length - MAX_KEPT); try { localStorage.setItem(OUTBOX, JSON.stringify(outbox)); } catch (e) {} };
@@ -70,14 +70,28 @@ export function flush(beacon = false) {
         let ok = false;
         try { ok = (await fetch(ENDPOINT + '/e', { method: 'POST', body: body(batch), headers: { 'Content-Type': 'text/plain' }, keepalive: batch.length < 60, signal: ctl.signal })).ok; }
         catch (e) { ok = false; } finally { clearTimeout(timer); }
-        if (!ok) return false;
+        if (!ok) { unreachable = true; onReach(); return false; }
+        unreachable = false;
         const sent = new Set(batch.map(e => e.eid));
         const before = outbox.length; outbox = outbox.filter(e => !sent.has(e.eid)); beaconed = Math.max(0, beaconed - (before - outbox.length)); keep();
       }
+      onReach();
       return true;
     } finally { sending = null; }
   })();
   return sending;
+}
+
+// For players whose network can't reach the collector (mainland China): what is waiting can be exported
+// to a file and sent to Nan by hand; she imports it on the dashboard. Exporting doesn't remove anything,
+// so if the network works later it still goes out on its own (and the collector ignores what it has).
+let unreachable = false, reachListener = null;
+const onReach = () => { try { reachListener?.(); } catch (e) {} };
+export const onReachChange = fn => { reachListener = fn; };
+export const pending = () => outbox.length;
+export const cantSend = () => !OFF && unreachable && outbox.length > 0;
+export function exportLog() {
+  return JSON.stringify({ kind: 'rumu-log', v: 1, pid, admin, exportedAt: Date.now(), ev: outbox });
 }
 
 // feedback: 'sent' when the collector has it, 'kept' when it is waiting in the outbox for a later try

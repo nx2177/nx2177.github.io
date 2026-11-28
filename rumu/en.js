@@ -1,5 +1,13 @@
 // 英文版：中文原句 → 英文。由 i18n 的翻译表生成；改英文直接改这里就行（键必须和中文原句一字不差）。
 export const EN = {
+"导出记录": "Export log",
+"导出游玩记录": "Export your play log",
+"下载文件": "Download file",
+"复制": "Copy",
+"关闭": "Close",
+"已经下载了。把这个文件用微信或邮件发给作者就行。谢谢！": "Downloaded. Just send this file to the author by email or message. Thank you!",
+"已经复制了。粘贴到微信里发给作者就行（内容很长，是正常的）。谢谢！": "Copied. Paste it into a message to the author (it's long, that's normal). Thank you!",
+"复制没成功，换“下载文件”试试。": "Copying didn't work — try “Download file”.",
 "后室在棺材后面：对着棺盖，按住 W 和空格，翻上去爬进后室": "The rear chamber is behind the coffin: face the lid, hold W and Space to climb up and crawl through",
 "后室在棺材后面：对着棺盖，按住前进和「翻越」，翻上去爬进后室": "The rear chamber is behind the coffin: face the lid, hold forward and \"Climb\" to climb up and crawl through",
 
