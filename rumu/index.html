@@ -399,7 +399,7 @@ import { memoryPicture } from './memories.js';
 import TYPOLOGY, { GRID } from './typology.js';
 document.documentElement.style.setProperty('--font-kai', BRUSH);
 // language: the button in the top right switches and reloads (the save is kept; it doesn't depend on the language)
-{ const lb = document.getElementById('langbtn'); lb.textContent = isEN ? '中文' : 'English'; lb.onclick = () => setLang(isEN ? 'zh' : 'en'); }
+{ const lb = document.getElementById('langbtn'); lb.textContent = isEN ? '中文' : 'English'; lb.onclick = () => { T.track('lang', { from: LANG, to: isEN ? 'zh' : 'en' }); T.setWhy('lang'); setLang(isEN ? 'zh' : 'en'); }; }
 // English: the fixed page text (start sheet, buttons, labels) goes through the same table as everything else
 const $id = id => document.getElementById(id);
 if (isEN) {
@@ -432,8 +432,17 @@ if (saved && saved.v === 3) { state = { ...fresh(), ...saved };
 state.deds = state.deds.filter(d => S.DEDUCTIONS[d.id]);
 // a memory that was set off but not yet shown when the game was closed: let it come again
 state.autoDone = state.autoDone.filter(id => !S.AUTO.find(x => x.id === id)?.then.some(r => r[0] === 'memory' && !state.memories.includes(r[1])));
-T.setContext(() => ({ pt: state.playT, st: state.stage }));
+// every event carries where he is, his posture and which screen is up (design “游玩数据 v2” §二); each part guarded, since some of it exists only once the game has loaded
+T.setContext(() => {
+  const c = { pt: state.playT, st: state.stage };
+  try { c.room = roomNow(); c.pose = P.stance; } catch (e) {}
+  try { c.ui = uiNow(); } catch (e) {}
+  return c;
+});
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable: play on without saving */ } }
+// 11-28: the time played used to be saved only along with something else, so a player who closed the tab (a phone sent to the background) came back to an older clock
+addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+addEventListener('pagehide', () => save());
 const unlockedTP = () => DEV || state.cleared;
 let wasInCoffin = false;
 const carry = { ladle: false, water: false, ink: false, card: false, washed: false };   // ending errands (not saved; quick to redo)
@@ -444,6 +453,21 @@ const CONF = { verified: tr('已证实'), inferred: tr('推断'), unknown: tr('�
 // room division follows the excavation report: 甬道 1.36 m, 前室 0.9 m, 后室 4.83 m
 const zoneOf = (x, z) => Math.abs(z) > 0.985 ? tr('甬道耳室') : x < 1.35 ? tr('甬道') : x < 2.24 ? tr('前室') : x < 3.25 ? tr('前后室交接处')
   : x < 6.62 ? tr('后室') : tr('后壁耳室');
+// for the play data: always in Chinese, the two side rooms of the passage told apart (south is −z), the coffin and its lid as places of their own
+function roomNow() {
+  const x = P.feet.x, z = P.feet.z;
+  if (inCoffin()) return '棺内';
+  if (P.feet.y > 0.4 && x > 3.2 && x < 6.0 && Math.abs(z) < 0.6) return '棺盖上';
+  return Math.abs(z) > 0.985 ? (z < 0 ? '甬道南耳室' : '甬道北耳室') : x < 1.35 ? '甬道' : x < 2.24 ? '前室' : x < 3.25 ? '前后室交接处' : x < 6.62 ? '后室' : '后壁耳室';
+}
+function uiNow() {
+  if (!started) return '开始页';
+  if (!$('ending').hidden) return '尾声'; if (!$('memory').hidden) return '记忆'; if (!$('composer').hidden) return '写字';
+  if (!$('start').hidden) return '说明'; if (!$('fb').hidden) return '反馈';
+  if (notebook?.isOpen) return '笔记本';
+  if (inspector?.open) return $('opstage').hidden ? (inspector.B ? '对照' : '放大镜') : '对照操作';
+  return '墓里';
+}
 
 /* ---------- renderer / scene ---------- */
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -744,10 +768,10 @@ function step(dt, dirH, speed) {
       if (rise > 0.03 && rise < 0.36) { if (fits) P.feet.y = h.point.y + 0.004; else P.lowAhead = room; }
       else if (rise >= 0.36 && rise < 0.95 && room > 0.35) {
         // Space climbs from any posture; if the top is too low for it, he lies flat as he climbs (e.g. onto the coffin lid under the arch)
-        if (!fits && climbHeld && room > stanceH('crawl') + 0.02) { toast(P.stance === 'crawl' ? tr('翻越') : tr('翻上去，趴下了')); tutDid('stance'); P.stance = 'crawl'; P.height = stanceH('crawl'); P.feet.set(h.point.x, h.point.y + 0.004, h.point.z); }
+        if (!fits && climbHeld && room > stanceH('crawl') + 0.02) { toast(P.stance === 'crawl' ? tr('翻越') : tr('翻上去，趴下了')); tutDid('stance'); const from = P.stance; P.stance = 'crawl'; P.height = stanceH('crawl'); P.feet.set(h.point.x, h.point.y + 0.004, h.point.z); climbed(run, from); }
         else if (!fits && climbHeld) { P.climbFail = true; P.climbSide = Math.abs(dirH.z) > Math.abs(dirH.x); }
         else if (!fits) P.lowAhead = room;
-        else if (climbHeld) { P.feet.set(h.point.x, h.point.y + 0.004, h.point.z); toast(tr('翻越')); }
+        else if (climbHeld) { P.feet.set(h.point.x, h.point.y + 0.004, h.point.z); toast(tr('翻越')); climbed(run); }
         else P.canClimb = true;
       }
     }
@@ -777,6 +801,12 @@ function step(dt, dirH, speed) {
   P.ground = push.y > 1e-5 && push.y > 0.5 * push.length();
   if (push.lengthSq() > 0) { const n = push.normalize(); const vn = P.vel.dot(n); if (vn < 0) P.vel.addScaledVector(n, -vn); }
   if (P.feet.y < -3) respawn();
+}
+// a climb that got him up: where to, with a run-up or not (one a second at most: Space held over a run of ledges)
+let climbLog = 0;
+function climbed(run, poseFrom) {
+  const now = performance.now(); if (now - climbLog < 1000) return; climbLog = now;
+  T.track('climb', { ok: true, run: !!run, onto: roomNow(), ...(poseFrom && poseFrom !== 'crawl' ? { lay: poseFrom } : {}) });
 }
 function respawn() { P.feet.set(1.15, -0.25, 0.0); P.vel.set(0, 0, 0); toast(tr('已回到甬道')); }
 
@@ -849,7 +879,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV' && unlockedTP()) setMode(mode === 'fp' ? 'tp' : 'fp');
   if (e.code === 'KeyL') toggleLamp();
   if (e.code === 'KeyF' && DEV) toggleWall();
-  if (e.code === 'KeyN') openNotebook();
+  if (e.code === 'KeyN') openNotebook(undefined, 'key');
   if (e.code === 'KeyE') use();
   if (e.code === 'Escape' && inspector.open) inspector.close();
 });
@@ -858,9 +888,10 @@ addEventListener('blur', () => { keys.clear(); climbHeld = false; });
 function setStance(s) {
   if (stanceH(s) > P.height + 0.01 && availableHeight(ZERO) < stanceH(s)) {   // no room overhead
     const alt = s === 'stand' && availableHeight(ZERO) >= stanceH('crouch') && P.stance === 'crawl' ? 'crouch' : null;
-    if (!alt) { toast(P.stance === 'crawl' ? tr('头顶太低，起不来') : tr('头顶太低，站不起来')); return; }
+    if (!alt) { toast(P.stance === 'crawl' ? tr('头顶太低，起不来') : tr('头顶太低，站不起来')); T.track('blocked', { m: 'cantRise', want: s }); return; }
     s = alt;
   }
+  if (s !== P.stance) T.track('pose', { from: P.stance, to: s, how: 'key' });
   P.stance = s; toast(s === 'stand' ? tr('起身') : STANCE_CN[s]); tutDid('stance');
 }
 function toggleCrouch() { setStance(P.stance === 'crouch' ? 'stand' : 'crouch'); }
@@ -868,7 +899,7 @@ function toggleCrawl() { setStance(P.stance === 'crawl' ? 'stand' : 'crawl'); }
 function toggleLamp() {
   if (!state.torch) return;
   if (state.stage !== 'explore') { say([state.stage === 'dark' ? tr('手电不亮了。') : tr('不需要手电了。')]); return; }
-  lampOn = !lampOn; applyLighting(); sfx('click'); toast(lampOn ? tr('打开手电') : tr('关闭手电：墓内一片漆黑')); document.getElementById('b-lamp').setAttribute('aria-pressed', String(lampOn));
+  lampOn = !lampOn; T.track('torch', { on: lampOn }); applyLighting(); sfx('click'); toast(lampOn ? tr('打开手电') : tr('关闭手电：墓内一片漆黑')); document.getElementById('b-lamp').setAttribute('aria-pressed', String(lampOn));
 }
 function toggleWall() {
   if (!wallMesh) return; wallMesh.visible = !wallMesh.visible; buildCollider();
@@ -877,11 +908,11 @@ function toggleWall() {
   toast(wallMesh.visible ? tr('封门砖已恢复') : tr('封门砖已移除，可从入口走出墓室'));
 }
 document.getElementById('b-view').onclick = () => { if (unlockedTP()) setMode(mode === 'fp' ? 'tp' : 'fp'); };
-document.getElementById('b-book').onclick = () => openNotebook();
-document.getElementById('t-book').onclick = () => openNotebook();
+document.getElementById('b-book').onclick = () => openNotebook(undefined, 'btn');
+document.getElementById('t-book').onclick = () => openNotebook(undefined, 'btn');
 document.getElementById('b-lamp').onclick = toggleLamp;
 document.getElementById('b-wall').onclick = toggleWall;
-document.getElementById('b-help').onclick = () => { document.getElementById('ctl').hidden = false; document.getElementById('go').textContent = tr('继续探索'); document.getElementById('restart').hidden = false; document.getElementById('start').hidden = false; if (document.pointerLockElement) document.exitPointerLock(); };
+document.getElementById('b-help').onclick = () => { T.track('help'); document.getElementById('ctl').hidden = false; document.getElementById('go').textContent = tr('继续探索'); document.getElementById('restart').hidden = false; document.getElementById('start').hidden = false; if (document.pointerLockElement) document.exitPointerLock(); };
 // feedback (design: 公开发布 · 反馈键): a box, an optional name or contact, and where the player is (they don't see that part)
 function progressNote() {
   const lines = { name: '①', male: '②', noble: '③', era: '④', gift: '⑤', leiHand: '⑥', apart: '⑦' };
@@ -909,7 +940,7 @@ function feedbackSnapshot() {
 {
   const fb = $id('fb'), text = $id('fb-text'), who = $id('fb-who'), send = $id('fb-send'), msg = $id('fb-msg');
   const close = () => { fb.hidden = true; };
-  $id('b-fb').onclick = () => { if (document.pointerLockElement) document.exitPointerLock(); keys.clear(); msg.textContent = ''; send.disabled = false; fb.hidden = false; setTimeout(() => text.focus(), 0); };
+  $id('b-fb').onclick = () => { T.track('fbo'); if (document.pointerLockElement) document.exitPointerLock(); keys.clear(); msg.textContent = ''; send.disabled = false; fb.hidden = false; setTimeout(() => text.focus(), 0); };
   $id('fb-cancel').onclick = close;
   fb.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') close(); });
   fb.addEventListener('mousedown', e => { if (e.target === fb) close(); });
@@ -1002,11 +1033,18 @@ function highlight(what, ms = 9000) {   // frame the controls list for a while
   const el = what === 'keys' ? (matchMedia('(pointer: coarse)').matches ? document.querySelector('.touchbtns') : $('keys')) : $(what); if (!el) return;
   el.classList.add('hl-on'); clearTimeout(hlTimer); hlTimer = setTimeout(() => el.classList.remove('hl-on'), ms);
 }
+// play data: each tutorial line when it first shows this visit, and when he does it (with how long it took)
+const tutSeenAt = {};
+function tutLog(id, st, t) {
+  if (!id) return;
+  if (st === 'show') { if (tutSeenAt[id]) return; tutSeenAt[id] = performance.now(); T.track('tut', { id, st, t: zh(t || '').slice(0, 80) }); return; }
+  T.track('tut', { id, st, ...(tutSeenAt[id] ? { s: Math.round((performance.now() - tutSeenAt[id]) / 1000) } : {}) });
+}
 function tutDid(ev, force = false) {
   if (ev === 'ded' && !tutDedAt) tutDedAt = performance.now();
   // an operation tip counts as learned when the player does it while the tip is showing (or finds a clue that way: clueFound passes force)
-  for (const [type, e] of Object.entries(TIP_DONE)) if (e === ev && !state.tut.includes('op-' + type) && (force || type === 'compare' || tutShown === 'op-' + type)) { state.tut.push('op-' + type); save(); }
-  for (const x of S.TUTORIAL) if (x.done === ev && !state.tut.includes(x.id)) { state.tut.push(x.id); save(); }
+  for (const [type, e] of Object.entries(TIP_DONE)) if (e === ev && !state.tut.includes('op-' + type) && (force || type === 'compare' || tutShown === 'op-' + type)) { state.tut.push('op-' + type); tutLog('op-' + type, 'done'); save(); }
+  for (const x of S.TUTORIAL) if (x.done === ev && !state.tut.includes(x.id)) { state.tut.push(x.id); tutLog(x.id, 'done'); save(); }
   renderTut();
 }
 function tutCurrent(where) {
@@ -1038,7 +1076,7 @@ function figCandidates() {   // objects seen that can still go beside the chart,
     .filter(c => c && !has(c.type) && (c.type !== 'deco' || state.clear.includes('bo_ear.rim')))
     .filter((c, i, L) => L.findIndex(x => x.type === c.type) === i);
 }
-function endFigGuide() { state.figGuide = 'done'; if (!state.tut.includes('guide-fig')) state.tut.push('guide-fig'); figTarget = null; save(); }
+function endFigGuide() { state.figGuide = 'done'; if (!state.tut.includes('guide-fig')) { state.tut.push('guide-fig'); tutLog('guide-fig', 'done'); } figTarget = null; save(); }
 const guideOn = () => tipItem?.id === 'huzi' && state.clear.includes('huzi.mouth') && !state.tut.includes('guide-huzi') && !has('male') && state.book;
 const TIP_DONE = { zoom: 'zoom', turn: 'rotate', flip: 'flip', inside: 'inside', compare: 'compare' };
 const tipType = c => c.how === 'side' ? ((c.n || [])[1] < -0.3 ? 'flip' : 'turn') : c.how === 'graze' ? 'turn' : c.how;
@@ -1064,7 +1102,7 @@ function renderTut() {
   const rubTip = where === 'insp' && !picking && !!inspector?.crusted;   // needed to read the coin: shown even with the tutorial off
   const opOn = !!opHow && !$('opstage').hidden;
   if (opOn && started && !cine) { const x = { id: 'op-how-' + opHow, t: opHow };
-    if (tutShown !== x.id) { tutShown = x.id; tutSince = performance.now(); $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = x.t; el.classList.remove('nbtip'); }
+    if (tutShown !== x.id) { tutShown = x.id; tutSince = performance.now(); $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = x.t; el.classList.remove('nbtip'); tutLog('op-how-' + (opRun?.op || ''), 'show', x.t); }
     el.classList.add('insp'); el.hidden = false; return; }
   const blocked = (!state.tutOn && !rubTip) || !started || cine || notebook?.isOpen || mode !== 'fp' || !$('memory').hidden || !$('opstage').hidden
     || (picking && !guideOn() && !figTarget && !figNote) || (where === 'world' && !$('hint').hidden && $('hint').textContent);
@@ -1074,9 +1112,9 @@ function renderTut() {
   if (picking && figTarget && state.tutOn && !cine) x = { id: 'fig-pick', t: S.FIG_GUIDE.pick.replace('{name}', itemOf(figTarget.id).name) };
   if (picking && figNote && state.tutOn && !cine) x = { id: 'fig-note', t: S.FIG_GUIDE.pickNote };
   document.getElementById('i-side')?.classList.toggle('hl-on', x?.hlEl === 'i-side');
-  if (x && x.wait && tutShown === x.id && performance.now() - tutSince > x.wait * 1000) { state.tut.push(x.id); save(); return renderTut(); }
+  if (x && x.wait && tutShown === x.id && performance.now() - tutSince > x.wait * 1000) { state.tut.push(x.id); tutLog(x.id, 'done'); save(); return renderTut(); }
   if (!x) { el.hidden = true; tutShown = null; return; }
-  if (tutShown !== x.id) { tutShown = x.id; tutSince = performance.now(); $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = matchMedia('(pointer: coarse)').matches && x.touch ? x.touch : x.t; if (x.hl) highlight(x.hl); el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
+  if (tutShown !== x.id) { tutShown = x.id; tutSince = performance.now(); $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = matchMedia('(pointer: coarse)').matches && x.touch ? x.touch : x.t; if (x.hl) highlight(x.hl); tutLog(x.id, 'show', x.t); el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
   el.classList.toggle('insp', where === 'insp'); el.hidden = false;
 }
 setInterval(() => { try {
@@ -1104,10 +1142,14 @@ function lookLabel(text, hint, cls = 'verified') {
   if (hint) { const s = document.createElement('span'); s.className = 'c ' + cls; s.textContent = hint; el.append(s); }
   el.hidden = false;
 }
+// play data: the first time each thing comes under the crosshair (aim), and a press of E that the distance or the coffin wall turned down (far)
+const aimed = new Set(); let lookBlock = null, lookDist = 0;
+const aim = (id, name, d) => { if (aimed.has(id)) return; aimed.add(id); T.track('aim', { o: id, on: zh(name), d: +d.toFixed(2) }); };
 function updateLook() {
   const el = document.getElementById('look');
-  const hit = pickAt(center, 2.5); lookTarget = null;
+  const hit = pickAt(center, 2.5); lookTarget = null; lookBlock = null;
   if (!hit) { el.hidden = true; return; }
+  lookDist = hit.distance;
   const it = hit.object.userData.interact;
   if (it && hit.distance < (it.reach || 1.6)) {
     const verb = typeof it.verb === 'function' ? it.verb() : it.verb;
@@ -1115,13 +1157,15 @@ function updateLook() {
   }
   const a = hit.object.userData.artifact;
   if (a && hit.distance < 1.6) {
-    if (a.inCoffin && !inCoffin() && state.stage !== 'dawn') { lookLabel(a.name, tr('在棺里，得翻进去才看得清'), 'inferred'); return; }
-    if (hit.distance > (SMALL(a.id) ? REACH_SMALL : REACH)) { lookLabel(a.name, SMALL(a.id) ? tr('太小了，得趴到跟前') : tr('再凑近些'), 'inferred'); return; }
+    aim(a.id, a.name, hit.distance);
+    if (a.inCoffin && !inCoffin() && state.stage !== 'dawn') { lookBlock = { o: a.id, why: 'coffin', d: +hit.distance.toFixed(2) }; lookLabel(a.name, tr('在棺里，得翻进去才看得清'), 'inferred'); return; }
+    if (hit.distance > (SMALL(a.id) ? REACH_SMALL : REACH)) { lookBlock = { o: a.id, why: SMALL(a.id) ? 'small' : 'far', d: +hit.distance.toFixed(2) }; lookLabel(a.name, SMALL(a.id) ? tr('太小了，得趴到跟前') : tr('再凑近些'), 'inferred'); return; }
     lookTarget = { type: 'artifact', item: a, root: artifacts.find(x => x.item === a).root };
     lookLabel(a.name, artifactVerb(a)); return;
   }
   const u = hit.object.userData;
   if ((u.name === 'Coffin_Body' || (u.name === 'Coffin_Lid' && lid.done)) && hit.distance < 1.4 && state.stage === 'explore') {
+    aim('guan', COFFIN.name, hit.distance);
     lookTarget = { type: 'artifact', item: COFFIN, root: coffinRoot() }; lookLabel(COFFIN.name, tr('E 看看')); return;
   }
   if (u.name === 'Coffin_Lid' && hit.distance < 1.3 && !lid.done && besideLid()) {
@@ -1163,7 +1207,7 @@ function pushLid(point) {
   const d = to.clone().sub(lid.home); d.x = THREE.MathUtils.clamp(d.x, -0.35, 0.45); d.z = THREE.MathUtils.clamp(d.z, -0.4, 0.4); to.copy(lid.home).add(d);
   const toRot = THREE.MathUtils.clamp(fromRot + dRot, -0.32, 0.32);
   lid.anim = { t: 0, from, to, fromRot, toRot };
-  lid.pushes++;
+  lid.pushes++; T.track('lid', { n: lid.pushes });
   const msgs = [tr('棺盖纹丝不动……只挪开了一指宽'), tr('再用力，棺盖斜着挪动了一些'), tr('“咯吱”一声，棺盖又移开了一点')];
   toast(msgs[Math.min(lid.pushes - 1, msgs.length - 1)], 1800);
 }
@@ -1176,7 +1220,7 @@ function updateLid(dt) {
   if (a.t >= 1) {
     lid.anim = null; lid.pivot.updateMatrixWorld(true); buildCollider();
     const off = lid.pivot.position.clone().sub(lid.home); off.y = 0;
-    if (!lid.opened && (Math.abs(off.z) > 0.24 || off.length() > 0.32)) { lid.opened = true; state.lidOpen = true; tutDid('lid'); save(); toast(tr('棺盖斜着推开了一边，可以看见棺内了'), 2600); }
+    if (!lid.opened && (Math.abs(off.z) > 0.24 || off.length() > 0.32)) { lid.opened = true; state.lidOpen = true; T.track('lid', { n: lid.pushes, open: true }); tutDid('lid'); save(); toast(tr('棺盖斜着推开了一边，可以看见棺内了'), 2600); }
     if (Math.abs(off.z) >= 0.39 || lid.pushes >= 8) { lid.done = true; }
   }
 }
@@ -1188,7 +1232,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 /* ---------- magnifier: close-up of an artifact in its own lit scene ---------- */
 // Clues are found by handling the thing (design v3.1 §一.2): drag to turn, wheel or pinch to zoom in, turn it over, look along
 // a name card at a low angle, look down into a jar. A lens reports the clues that are in view; the game decides what they mean.
-function makeLens(cv, onClue, onRubbed = () => {}, onPick = () => {}) {
+// onOp(item, kind): play data — the first time in one look that he turns it over, starts wiping, holds a card at the reading angle,
+// looks down into a mouth, zooms in as far as a mark needs, or turns the telling side towards him
+function makeLens(cv, onClue, onRubbed = () => {}, onPick = () => {}, onOp = () => {}) {
+  let st = null;   // what he has done with the thing in hand since it was put in the lens (summed up when it is put down)
+  const op = k => { if (!st || st.ops.includes(k)) return; st.ops.push(k); onOp(item, k); };
   let r = null, sc, cam, holder = null, obj = null, item = null, src = null, yaw = 0.7, pitch = 0.5, dist = 0.4, d0 = 0.4, minD = 0.05, maxD = 2;
   let flipped = false, flipT = 0, drag = null, key, hemiI, rubbing = false, lastUv = null; const fired = new Set();
   const dirty = () => !!(src?.rust && !src.rust.done);
@@ -1207,7 +1255,7 @@ function makeLens(cv, onClue, onRubbed = () => {}, onPick = () => {}) {
       const hit = ray.intersectObject(holder, true)[0];
       if (hit) target.lerp(hit.point, 1 - nd / dist);
     } else if (f > 1) target.multiplyScalar(dist >= d0 ? 0 : Math.max(0, 1 - (nd - dist) / (d0 - dist)));
-    dist = nd;
+    dist = nd; if (st) st.zoom = Math.max(st.zoom, d0 / dist);
   }
   function init() {
     r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -1220,13 +1268,14 @@ function makeLens(cv, onClue, onRubbed = () => {}, onPick = () => {}) {
     let down0 = null;
     cv.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; down0 = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId);
       rubbing = ptrs.size === 1 && dirty() && !!rubHit(e); lastUv = null;   // on the crusted coin, dragging over its face wipes instead of turning it
+      if (rubbing) op('rub');
       if (ptrs.size === 2) { rubbing = false; const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
     cv.addEventListener('pointermove', e => {
       if (!ptrs.size) { const h = rubHit(e); let o = h?.object; while (o && !o.userData?.pickPage) o = o.parent; cv.style.cursor = dirty() && h ? 'grab' : o?.visible ? 'pointer' : ''; return; }
       if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-      if (rubbing) { cv.style.cursor = 'grabbing'; const h = rubHit(e); if (h?.uv) { const f = src.rust.rub(h.uv.x, h.uv.y, lastUv?.x, lastUv?.y); lastUv = h.uv.clone(); if (f >= 0.65) { src.rust.clear(); rubbing = false; cv.style.cursor = ''; onRubbed(item); } } return; }
+      if (rubbing) { cv.style.cursor = 'grabbing'; const h = rubHit(e); if (h?.uv) { const f = src.rust.rub(h.uv.x, h.uv.y, lastUv?.x, lastUv?.y); lastUv = h.uv.clone(); if (f >= 0.65) { src.rust.clear(); rubbing = false; cv.style.cursor = ''; op('rubbed'); onRubbed(item); } } return; }
       if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0) tutDid('zoom'), zoomAt(pinch0 / d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch0 = d; return; }
-      if (!drag) return; if (Math.abs(e.clientX - drag[0]) + Math.abs(e.clientY - drag[1]) > 2) tutDid('rotate'); yaw -= (e.clientX - drag[0]) * 0.01; pitch = THREE.MathUtils.clamp(pitch + (e.clientY - drag[1]) * 0.01, -1.45, 1.45); drag = [e.clientX, e.clientY];
+      if (!drag) return; if (Math.abs(e.clientX - drag[0]) + Math.abs(e.clientY - drag[1]) > 2) tutDid('rotate'); if (st) st.rot += (Math.abs(e.clientX - drag[0]) + Math.abs(e.clientY - drag[1])) * 0.573; yaw -= (e.clientX - drag[0]) * 0.01; pitch = THREE.MathUtils.clamp(pitch + (e.clientY - drag[1]) * 0.01, -1.45, 1.45); drag = [e.clientX, e.clientY];
     });
     // 11-22: a click (not a drag) on something that can be taken out — the page tucked in the jar
     const pickAt = e => { if (!down0 || rubbing || ptrs.size !== 1 || Math.hypot(e.clientX - down0[0], e.clientY - down0[1]) > 5) return;
@@ -1247,11 +1296,17 @@ function makeLens(cv, onClue, onRubbed = () => {}, onPick = () => {}) {
       const box = new THREE.Box3().setFromObject(obj), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
       obj.position.sub(c); holder = new THREE.Group(); holder.add(obj); sc.add(holder);
       item = it; src = root; flipped = false; flipT = 0; fired.clear(); target.set(0, 0, 0);
+      st = { t0: performance.now(), rot: 0, zoom: 1, flips: 0, ops: [], clues: [] };
       yaw = view?.yaw ?? 0.7; pitch = view?.pitch ?? 0.55; d0 = dist = size * (view ? 2.05 : 2.2) + 0.03; minD = size * 0.18; maxD = size * 5 + 0.2;
       const w = cv.clientWidth || 440; r.setSize(w, w, false); cam.aspect = 1; cam.updateProjectionMatrix();
     },
     resize() { if (!r) return; const w = cv.clientWidth || 440; r.setSize(w, w, false); },
-    flip() { if (item && !item.noFlip) flipped = !flipped; },
+    flip() { if (item && !item.noFlip) { flipped = !flipped; if (st) { st.flips++; op('flip'); } } },
+    // the look so far, for the play data: seconds, degrees turned, how far zoomed in (×), flips, what was done, clues found
+    // left: how the clues still not found on it are found (inside | graze | zoom | side | rub) — so “didn't think to look inside” shows
+    stats() { return st && { s: Math.round((performance.now() - st.t0) / 100) / 10, rot: Math.round(st.rot), zoom: Math.round(st.zoom * 10) / 10, flips: st.flips, ops: st.ops, clues: st.clues,
+      left: [...new Set((item?.clues || []).filter(c => !state.clear.includes(c.key)).map(c => c.how))] }; },
+    endStats() { const x = api.stats(); st = null; return x; },
     render(dt) {
       if (!holder) return;
       flipT += ((flipped ? 1 : 0) - flipT) * Math.min(1, dt * 6); holder.rotation.x = flipT * Math.PI;
@@ -1266,7 +1321,13 @@ function makeLens(cv, onClue, onRubbed = () => {}, onPick = () => {}) {
         src.ink.opacity = 0.07 + 0.81 * k;
       }
       r.render(sc, cam);
-      if (item?.clues && !dirty() && Math.abs(flipT - (flipped ? 1 : 0)) < 0.05) for (const c of item.clues) if (c.how !== 'rub' && !fired.has(c.key) && !state.clear.includes(c.key) && (!c.need || state.clear.includes(item.clues.find(x => x.id === c.need).key)) && test(c)) { fired.add(c.key); onClue(item, c, api); }
+      if (st && item?.clues) for (const c of item.clues) {   // thresholds crossed, whether or not the clue is still to find
+        if (c.how === 'graze') { const e = elev(c.n); if (e >= 10 && e <= 25 && dist <= d0 * 1.4) op('graze'); }
+        else if (c.how === 'inside') { holder.getWorldPosition(C); if (!flipped && nWorld([0, 1, 0]).dot(toCam(C)) > 0.86 && (!c.zoom || dist <= c.zoom * d0)) op('inside'); }
+        else if (c.how === 'zoom' && c.zoom && dist <= c.zoom * d0) op('zoom');
+        else if (c.how === 'side' && Math.abs(flipT - (flipped ? 1 : 0)) < 0.05) { holder.getWorldPosition(C); if (nWorld(c.n).dot(toCam(C)) > (c.dot ?? 0.6)) op('turn'); }
+      }
+      if (item?.clues && !dirty() && Math.abs(flipT - (flipped ? 1 : 0)) < 0.05) for (const c of item.clues) if (c.how !== 'rub' && !fired.has(c.key) && !state.clear.includes(c.key) && (!c.need || state.clear.includes(item.clues.find(x => x.id === c.need).key)) && test(c)) { fired.add(c.key); st?.clues.push(c.key); onClue(item, c, api); }
     },
   };
   const toCam = p => V.copy(cam.position).sub(p).normalize();
@@ -1296,7 +1357,10 @@ function makeLens(cv, onClue, onRubbed = () => {}, onPick = () => {}) {
 /* ---------- the desk: one thing in the magnifier, and (after “放在旁边”) a second thing beside it ---------- */
 // A thing is a key: a:artifact id · n:note entry · d:deduction · m:memory · r:reg (the register) · r:ded (the deduction page)
 const inspector = (() => {
-  const wrap = $('inspect'), lensA = makeLens($('ic'), (it, c, l) => clueFound(it, c, l), rubbed, (it, id) => pickPage(id)), lensB = makeLens($('icB'), (it, c, l) => clueFound(it, c, l), rubbed);
+  const opA = (it, k) => it?.id && T.track('op', { o: it.id, op: k }), opB = (it, k) => it?.id && T.track('op', { o: it.id, op: k, side: true });
+  const wrap = $('inspect'), lensA = makeLens($('ic'), (it, c, l) => clueFound(it, c, l), rubbed, (it, id) => pickPage(id), opA), lensB = makeLens($('icB'), (it, c, l) => clueFound(it, c, l), rubbed, () => {}, opB);
+  // putting a thing down: one line for the whole look (side: it was the second thing, beside the first)
+  const endLook = (lens, key, side) => { if (!key?.startsWith('a:')) return; const x = lens.endStats(); if (x) T.track('unlook', { o: key.slice(2), ...x, ...(side ? { side: true } : {}) }); };
   let A = null, B = null, rootA = null, back = null, picking = false, opOpen = false;
   const api = { open: false, get item() { return A?.startsWith('a:') ? lensA.item : null }, get A() { return A; }, get B() { return B; },
     get crusted() { return !!(lensA.src?.rust && !lensA.src.rust.done); } };   // outside this block `lensA` is the DOM element, so ask here
@@ -1345,16 +1409,17 @@ const inspector = (() => {
   api.compareFrom = (key, ret) => { open(); tipItem = key.startsWith('a:') ? itemOf(key.slice(2)) : null; A = key; B = null; back = ret; slotShow($('slotA'), $('lensA'), $('paperA'), A, lensA, null);
     $('slotB').hidden = true; $('slots').hidden = false; $('opstage').hidden = true; opOpen = false; card(); openPicker(); };
   api.setB = key => {
-    B = key; closePicker(); $('slotB').hidden = false;
+    endLook(lensB, B, true); B = key; closePicker(); $('slotB').hidden = false;
     slotShow($('slotB'), $('lensB'), $('paperB'), B, lensB, null);
     $('capB').textContent = thingName(B); card(); requestAnimationFrame(() => { lensA.resize(); lensB.resize(); });
     if (B.startsWith('a:')) lookedAt(itemOf(B.slice(2)));
     compareNow();
   };
-  api.takeAway = () => { B = null; $('slotB').hidden = true; closePicker(); closeOp(); card(); requestAnimationFrame(() => lensA.resize()); };
+  api.takeAway = () => { T.track('sidex', { w: 'take', b: B }); endLook(lensB, B, true); B = null; $('slotB').hidden = true; closePicker(); closeOp(); card(); requestAnimationFrame(() => lensA.resize()); };
   api.close = () => {
     if (!api.open) return;
     for (const l of [lensA, lensB]) { const it = l.item, g = it?.clues?.find(c => c.how === 'graze'); if (g && l.src?.ink && !state.clear.includes(g.key)) l.src.ink.opacity = 0.07; }
+    endLook(lensA, A, false); endLook(lensB, B, true);
     wrap.hidden = true; api.open = false; closePicker(); closeOp(); const r = back; A = B = null; back = null; if (r) r();
   };
   api.flip = () => { if (!B) { lensA.flip(); tutDid('flip'); } };
@@ -1368,6 +1433,7 @@ const inspector = (() => {
   function openPicker() {
     if (!state.book) { say([tr('得先有个本子，才好对照。')]); return; }
     picking = true; const el = $('picker'); el.hidden = false; if (guideOn()) ptab = 'n';
+    T.track('side', { a: A, from: back ? 'nb' : 'lens', ...(B ? { swap: B } : {}) });
     figTarget = null; figNote = false;
     if (state.figGuide === 'pick' && A === 'n:pF') {
       const c = figCandidates()[0];
@@ -1384,8 +1450,8 @@ const inspector = (() => {
     el.replaceChildren(
       Object.assign(document.createElement('div'), { className: 'pt' }),
       Object.assign(document.createElement('div'), { className: 'pl' }),
-      Object.assign(document.createElement('button'), { className: 'px', textContent: tr('不比了'), onclick: () => { closePicker(); if (!B && !A?.startsWith('a:')) api.close(); } }));
-    el.firstChild.append(...tabs.map(([t, n]) => Object.assign(document.createElement('button'), { textContent: n, onclick: () => { ptab = t; drawPicker(); } }))
+      Object.assign(document.createElement('button'), { className: 'px', textContent: tr('不比了'), onclick: () => { T.track('sidex', { w: 'cancel', tab: ptab }); closePicker(); if (!B && !A?.startsWith('a:')) api.close(); } }));
+    el.firstChild.append(...tabs.map(([t, n]) => Object.assign(document.createElement('button'), { textContent: n, onclick: () => { if (ptab !== t) T.track('sidetab', { tab: t }); ptab = t; drawPicker(); } }))
       .map((b, i) => { b.setAttribute('aria-selected', String(tabs[i][0] === ptab)); return b; }));
     const pl = el.children[1];
     if (!items.length) pl.append(Object.assign(document.createElement('div'), { className: 'none', textContent: ptab === 'a' ? tr('还没有仔细看过别的器物。') : ptab === 'd' ? tr('推断页上还什么也没有。') : tr('这里还没有东西。') }));
@@ -1401,17 +1467,19 @@ const inspector = (() => {
   $('i-close').onclick = () => api.close();
 
   /* operations inside a comparison (design §一.3 有操作的对照) */
-  function closeOp() { if (!opOpen) return; opOpen = false; opHow = ''; $('opstage').hidden = true; $('opstage').replaceChildren(); $('slots').hidden = false; $('icard').hidden = false; }
+  function closeOp() { if (opRun) { T.track('dragx', { op: opRun.op, ok: false, n: opRun.n, bad: opRun.bad, s: Math.round((performance.now() - opRun.t0) / 100) / 10, closed: true }); opRun = null; } if (!opOpen) return; opOpen = false; opHow = ''; $('opstage').hidden = true; $('opstage').replaceChildren(); $('slots').hidden = false; $('icard').hidden = false; }
   api.openOp = (kind, row, ctx) => {
     opOpen = true; closePicker(); $('slots').hidden = true; $('icard').hidden = true;
     const st = $('opstage'); st.hidden = false; st.replaceChildren();
     const O = S.OPS[row.op];
+    opRun = { op: row.op, t0: performance.now(), n: 0, bad: 0 };
     const head = document.createElement('div'); head.className = 'oph'; head.textContent = O.title; opHow = O.how;   // 11-22: how to do it goes in the bottom tip box, not small grey text
     const board = document.createElement('div'); board.className = 'board';
     const foot = document.createElement('div'); foot.className = 'ibtns';
-    foot.append(Object.assign(document.createElement('button'), { textContent: tr('放回去'), onclick: () => { closeOp(); card(); } }));
+    const endOp = ok => { if (!opRun) return; T.track('dragx', { op: opRun.op, ok, n: opRun.n, bad: opRun.bad, s: Math.round((performance.now() - opRun.t0) / 100) / 10 }); opRun = null; };
+    foot.append(Object.assign(document.createElement('button'), { textContent: tr('放回去'), onclick: () => { endOp(false); closeOp(); card(); } }));
     st.append(head, board, foot);
-    OPS_UI[row.op](board, row, ctx, ok => { closeOp(); card(); if (ok) succeed(row, ctx); });
+    OPS_UI[row.op](board, row, ctx, ok => { endOp(ok); closeOp(); card(); if (ok) succeed(row, ctx); });
   };
   return api;
 })();
@@ -1481,10 +1549,13 @@ const NOISE = new Set([...S.COMPARE_FAIL, S.COMPARE_AGAIN, S.NOT_CLEAR, ...Objec
 // so nothing goes by unread. The notebook no longer keeps a “thoughts” page.
 let sayNext = null, sayShownAt = 0;
 // a new discovery (a clue, a comparison, picking up a new thing) replaces whatever line is still waiting: the player sees what they just found at once
-function sayFresh() { if (!sayNext && $('say').hidden) return; sayGen++; if (sayNext) { const f = sayNext; sayNext = null; f(); } }
-function sayAdvance() { if (!sayNext || performance.now() - sayShownAt < 250) return; const f = sayNext; sayNext = null; f(); }
+// play data: how each line went away — clicked on ('click'), pushed off by something new ('new'), or cleared by a scene ('stop')
+let sayHow = 'click', lastSaid = '';
+function sayFresh() { if (!sayNext && $('say').hidden) return; sayGen++; if (sayNext) { const f = sayNext; sayNext = null; sayHow = 'new'; f(); } }
+function sayAdvance() { if (!sayNext || performance.now() - sayShownAt < 250) return; const f = sayNext; sayNext = null; sayHow = 'click'; f(); }
 function say(lines, { log = true } = {}) {
   const el = $('say'), gen = sayGen;
+  if (lines.length) { const x = typeof lines[0] === 'string' ? { t: lines[0] } : lines[0]; lastSaid = zh(x.t || '').slice(0, 80); }
   if (log) for (const l of lines) { const x = typeof l === 'string' ? { t: l } : l; if (!NOISE.has(x.t) && started) state.thoughts.push(x); }
   if (log) save();
   sayChain = sayChain.then(async () => {
@@ -1493,6 +1564,7 @@ function say(lines, { log = true } = {}) {
       el.append(x.t, Object.assign(document.createElement('span'), { className: 'more', textContent: S.SAY_MORE }));
       el.hidden = false; el.style.opacity = 1; sayShownAt = performance.now();
       await new Promise(res => { sayNext = res; });
+      T.track('say', { t: zh(x.t || '').slice(0, 80), s: Math.round((performance.now() - sayShownAt) / 100) / 10, how: sayHow, ...(x.mem ? { mem: true } : {}) }); sayHow = 'click';
       el.style.opacity = 0; await wait(180); }
     el.hidden = true;
   });
@@ -1501,7 +1573,7 @@ function say(lines, { log = true } = {}) {
 $('say').addEventListener('click', e => { e.stopPropagation(); sayAdvance(); });
 addEventListener('mousedown', () => { if (document.pointerLockElement === canvas && sayNext) sayAdvance(); }, true);
 addEventListener('keydown', e => { if (!$('fb').hidden) return; if ((e.key === 'Enter' || e.code === 'NumpadEnter') && sayNext) { e.preventDefault(); sayAdvance(); } });
-function sayStop() { sayGen++; if (sayNext) { const f = sayNext; sayNext = null; f(); } $('say').hidden = true; $('toast').hidden = true; }
+function sayStop() { sayGen++; if (sayNext) { const f = sayNext; sayNext = null; sayHow = 'stop'; f(); } $('say').hidden = true; $('toast').hidden = true; }
 const overlayOpen = () => !$('fb').hidden || !$('memory').hidden || !$('composer').hidden || !$('ending').hidden || !$('start').hidden;
 
 /* ---------- 不属于我的记忆: a headache, then a blurred picture and his words, a line per click ---------- */
@@ -1518,9 +1590,10 @@ function showMemory(id, { replay = false } = {}) {
     $('mem-eb').textContent = S.MEMORY_EYEBROW; $('mem-h').textContent = m.title; lines.replaceChildren(); pic.style.backgroundImage = '';
     memoryPicture(id, 0).then(u => { if (u) pic.style.backgroundImage = `url(${u})`; });
     el.hidden = false; $('achewhite').classList.remove('on');
-    let i = 0;
+    let i = 0; const memT0 = performance.now();
     const next = () => {
-      if (i >= m.p.length) { el.hidden = true; el.onclick = null; removeEventListener('keydown', onKey, true); res(); return; }
+      if (i >= m.p.length) { el.hidden = true; el.onclick = null; removeEventListener('keydown', onKey, true);
+        const sec = (performance.now() - memT0) / 1000; T.track('memx', { id, s: Math.round(sec), per: Math.round(sec / m.p.length * 10) / 10, ...(replay ? { replay: true } : {}) }); res(); return; }
       if (m.frame2At != null && i === m.frame2At) memoryPicture(id, 1).then(u => { if (u) pic.style.backgroundImage = `url(${u})`; });
       [...lines.children].forEach(p => p.classList.add('old'));
       while (lines.children.length > 2) lines.firstChild.remove();
@@ -1539,12 +1612,22 @@ const rootOf = id => id === 'guan' ? coffinRoot() : artifacts.find(a => a.item.i
 const itemOf = id => id === 'guan' ? COFFIN : artifacts.find(a => a.item.id === id)?.item;
 function getArtifact(id) { const it = itemOf(id); return it ? { name: it.name, room: it.room, facts: it.facts, noFind: it.noFind } : null; }
 let bookLinesPending = false, notebook = null, pickThought = null;
+// play data for the notebook: when it opened, the pages in view since when, how many views this time
+let nbT0 = 0, nbView = null, nbPages = 0;
+const pageName = id => ({ reg: '登记表', ded: '推断', mem: '想起的事' })[id] || zh(S.PAGE_BY_ID[id]?.title || id);
 notebook = createNotebook({ state, save, getArtifact, sfx,
   onCompare: key => { tutDid('nbpick'); if (state.figGuide === 'book' && key === 'n:pF') { state.figGuide = 'pick'; notebook.hlKey = null; save(); }
-    notebook.close(); inspector.compareFrom(key, () => notebook.open()); },
+    T.track('take', { k: key, nm: zh(thingName(key)) }); notebook.close(); inspector.compareFrom(key, () => notebook.open(undefined, 'back')); },
   memoryPicture: id => memoryPicture(id, 0),
-  replayMemory: id => { notebook.close(); showMemory(id, { replay: true }).then(() => notebook.open('mem')); },
-  onOpenChange: open => {
+  replayMemory: id => { T.track('replay', { id }); notebook.close(); showMemory(id, { replay: true }).then(() => notebook.open('mem', 'back')); },
+  onView: (pages, how) => {
+    const now = performance.now(), prev = nbView;
+    nbView = { p: pages.map(p => p.id + (p.part > 1 ? '#' + p.part : '')), t: now }; nbPages++;
+    T.track('page', { p: nbView.p, nm: pages.map(p => pageName(p.id)), how, ...(prev ? { pp: prev.p, ps: Math.round((now - prev.t) / 100) / 10 } : {}) });
+  },
+  onOpenChange: (open, how, was) => {
+    if (open && !was) { nbT0 = performance.now(); nbPages = 0; nbView = null; T.track('nb', { how }); }
+    if (!open && nbT0) { const now = performance.now(); T.track('nbx', { s: Math.round((now - nbT0) / 100) / 10, pages: nbPages, ...(nbView ? { pp: nbView.p, ps: Math.round((now - nbView.t) / 100) / 10 } : {}) }); nbT0 = 0; nbView = null; }
     if (open) { if (document.pointerLockElement) document.exitPointerLock(); keys.clear(); climbHeld = false;
       const tip = document.querySelector('.nb-bar .tip'), fig = state.figGuide === 'book';
       notebook.hlKey = fig ? 'n:pF' : null;
@@ -1557,11 +1640,11 @@ notebook = createNotebook({ state, save, getArtifact, sfx,
     if (pickThought) { const t = pickThought; pickThought = null; say([t]); }
     if (bookLinesPending) { bookLinesPending = false; say(S.NOTEBOOK_LINES).then(() => { state.tutOn = true; tutOrigin = P.feet.clone(); save(); }); }
   } });
-function openNotebook(where) {
+function openNotebook(where, how = 'auto') {
   if (!state.book) { toast(tr('笔记本还掉在地上')); return; }
   tutDid('book');
   if (inspector.open) inspector.close();
-  notebook.open(where);
+  notebook.open(where, how);
 }
 function artifactVerb(a) {
   if (state.stage === 'revealed') {
@@ -1596,14 +1679,15 @@ function rubbed(it) {
   sfx('paper'); say([S.RUB.done]); inspector.refresh();
 }
 function clueFound(it, c, lens) {
-  const T = S.CLUES[c.key]; sayFresh();
+  const CL = S.CLUES[c.key]; sayFresh();
   if (c.key === 'jing.face') {   // the mirror shows no one: only worth saying with the torch on
     inspector.refresh();
     if (state.stage !== 'explore') return;
-    if (!lampLit()) { if (!clueFound.darkSaid) { clueFound.darkSaid = true; say([T.dark]); } return; }
+    if (!lampLit()) { if (!clueFound.darkSaid) { clueFound.darkSaid = true; say([CL.dark]); } return; }
   }
   state.clear.push(c.key); save(); sfx('click'); tutDid(TIP_DONE[tipType(c)], true);
-  if (T) { say(T.after ? [T.t, state.read.includes(T.after.read) ? T.after.yes : T.after.no] : [T.t]); if (T.then) applyResults(T.then, ['a:' + kindOf(it.id)]); }
+  T.track('clue', { k: c.key, o: it.id, how: c.how, cn: zh(S.CLUES[c.key]?.note || '') });
+  if (CL) { say(CL.after ? [CL.t, state.read.includes(CL.after.read) ? CL.after.yes : CL.after.no] : [CL.t]); if (CL.then) applyResults(CL.then, ['a:' + kindOf(it.id)]); }
   inspector.refresh(); inspector.recheck();
   figSeek(it);
   runAuto();
@@ -1636,7 +1720,7 @@ function addDed(id, from = [], kind, q = false) {
 // the little strip at the bottom right: “推断页记下了：……”; click it to open the deduction page
 let slipTimer = 0;
 function slip(text, id) {
-  const el = $('dedslip'); el.textContent = text; el.hidden = false; el.onclick = () => { el.hidden = true; openNotebook('ded'); };
+  const el = $('dedslip'); el.textContent = text; el.hidden = false; el.onclick = () => { el.hidden = true; openNotebook('ded', 'slip'); };
   clearTimeout(slipTimer); slipTimer = setTimeout(() => { el.hidden = true; }, 4000);
 }
 // conditions: only what the player can see (design §七.3)
@@ -1804,13 +1888,14 @@ function rowDone(row) {
 }
 // every comparison the player makes is logged with what came of it (quiet re-checks are not the player's doing)
 function runCompare(A, B, quiet) {
+  lastSaid = '';
   const r = runCompare0(A, B, quiet);
-  if (!quiet) { const d = { a: A, b: B, an: zh(thingName(A)), bn: zh(thingName(B)), r }; T.track('cmp', d); recentCmp.push(d); if (recentCmp.length > 5) recentCmp.shift(); }
+  if (!quiet) { const d = { a: A, b: B, an: zh(thingName(A)), bn: zh(thingName(B)), r }; T.track('cmp', { ...d, line: lastSaid }); recentCmp.push(d); if (recentCmp.length > 5) recentCmp.shift(); }
 }
 const recentCmp = [];
 function runCompare0(A, B, quiet) {
   if (!quiet) { tutDid('compare'); sayFresh(); }
-  if ([A, B].includes('a:huzi') && [A, B].includes('n:pH') && !state.tut.includes('guide-huzi')) { state.tut.push('guide-huzi'); save(); renderTut(); }
+  if ([A, B].includes('a:huzi') && [A, B].includes('n:pH') && !state.tut.includes('guide-huzi')) { state.tut.push('guide-huzi'); tutLog('guide-huzi', 'done'); save(); renderTut(); }
   const kA = keysOf(A), kB = keysOf(B), implied = new Set();
   for (const [k, list] of [[A, kA], [B, kB]]) { const sf = k.startsWith('d:') && S.STANDS_FOR[k.slice(2)]; if (sf && has(k.slice(2))) { list.push(...sf.keys); sf.clear.forEach(c => implied.add(c)); } }
   const isClear = c => state.clear.includes(c) || implied.has(c);
@@ -1903,6 +1988,9 @@ const PROFILE = {
   pankou: [[0, 0], [0.065, 0], [0.07, 0.01], [0.095, 0.07], [0.097, 0.1], [0.08, 0.14], [0.04, 0.165], [0.034, 0.18], [0.036, 0.2], [0.062, 0.21], [0.064, 0.225]],
   sixi: [[0, 0], [0.06, 0], [0.065, 0.01], [0.09, 0.07], [0.095, 0.1], [0.085, 0.125], [0.058, 0.14], [0.052, 0.142], [0.052, 0.16]],
 };
+// play data for the four hand-done comparisons: every drop (what, where, right or not, the line said), and the whole try when it ends
+let opRun = null;
+function opDrop(what, at, ok) { if (opRun) { opRun.n++; if (!ok) opRun.bad++; } T.track('drag', { op: opRun?.op, what, at, ok, line: lastSaid }); }
 const OPS_UI = {
   format(board, row, ctx, done) {   // 1.8: label 郡名 · 名 · 字 on the card
     const s = 0.56, pic = cardPicture('A', { scale: s }); const wrapC = mk('div', 'cardpic'); wrapC.append(pic);
@@ -1916,10 +2004,10 @@ const OPS_UI = {
         const r = pic.getBoundingClientRect(); const px = x - r.left, py = y - r.top;
         const hit = Object.entries(T).find(([, b]) => px >= b.x0 - 14 && px <= b.x1 + 14 && py >= b.y0 - 6 && py <= b.y1 + 6)?.[0];
         const W = S.OPS.format.wrong;
-        if (id === 'shen') { if (hit || (px >= 0 && py >= 0 && px <= r.width && py <= r.height)) sayFresh(); say([W.shen]); return false; }   // no word on his card is a 身份
-        if (!hit) return false;
-        if (hit !== id) { sayFresh(); say([W[id + '@' + hit] || (id === 'zi' ? W.zi : W.other)]); return false; }
-        chip.classList.add('placed'); placed[id] = true;
+        if (id === 'shen') { if (hit || (px >= 0 && py >= 0 && px <= r.width && py <= r.height)) sayFresh(); say([W.shen]); opDrop(id, hit || 'off', false); return false; }   // no word on his card is a 身份
+        if (!hit) { lastSaid = ''; opDrop(id, 'off', false); return false; }
+        if (hit !== id) { sayFresh(); say([W[id + '@' + hit] || (id === 'zi' ? W.zi : W.other)]); opDrop(id, hit, false); return false; }
+        chip.classList.add('placed'); placed[id] = true; lastSaid = ''; opDrop(id, hit, true);
         if (S.OPS.format.need.every(k => placed[k])) setTimeout(() => done(true), 500);
         return true;
       });
@@ -1941,18 +2029,18 @@ const OPS_UI = {
     requestAnimationFrame(() => { const k = scale(); pv.style.width = (maxR * 2 + 4) * k + 'px'; pv.style.height = (Hh + 4) * k + 'px'; });
     draggable(card, (x, y) => {
       const p = toChart(svg, x, y), G = GRID;
-      if (p.x < 0 || p.x > G.size[0] || p.y < G.rows.pankou[0] || p.y > G.rows.jihu[1]) return false;
+      if (p.x < 0 || p.x > G.size[0] || p.y < G.rows.pankou[0] || p.y > G.rows.jihu[1]) { lastSaid = ''; opDrop(kind, 'off', false); return false; }
       const rowName = Object.entries(G.rows).find(([, [a, b]]) => p.y >= a && p.y < b)?.[0];
-      if (rowName !== (kind === 'pankou' ? 'pankou' : 'jar')) { sayFresh(); say([S.OPS.shape.wrongRow]); return false; }
+      if (rowName !== (kind === 'pankou' ? 'pankou' : 'jar')) { sayFresh(); say([S.OPS.shape.wrongRow]); opDrop(kind, rowName, false); return false; }
       const c = G.cols, Z = ['wu', 'xj', 'dj', 'nc'], B = ['wu-xj', 'xj-dj', 'dj-nc'];
       let zone = 'wu';
       for (let i = 1; i <= 3; i++) if (Math.abs(p.x - c[i]) < 40) zone = B[i - 1];
       if (!B.includes(zone)) zone = Z[Math.max(0, Math.min(3, Math.floor((p.x - c[0]) / (c[1] - c[0]))))];
       const r = S.OPS.shape[kind][zone];
-      if (r === true || r?.ok) { setTimeout(() => done(true), 700); if (r?.t) sayFresh(); say([r.t]); return true; }
+      if (r === true || r?.ok) { setTimeout(() => done(true), 700); if (r?.t) sayFresh(); say([r.t]); opDrop(kind, rowName + ':' + zone, true); return true; }
       // 11-21: players drop it on a column, never between two; after three misses, say that it may sit between two periods
       shapeMiss[kind] = (shapeMiss[kind] || 0) + 1;
-      sayFresh(); say(shapeMiss[kind] >= 3 ? [r, S.OPS.shape.between] : [r]); return false;
+      sayFresh(); say(shapeMiss[kind] >= 3 ? [r, S.OPS.shape.between] : [r]); opDrop(kind, rowName + ':' + zone, false); return false;
     });
   },
   pattern(board, row, ctx, done) {  // 4.5: lay the lattice band on the same ornament in the chart
@@ -1966,10 +2054,10 @@ const OPS_UI = {
     draggable(strip, (x, y) => {
       const decos = [...svg.querySelectorAll('.deco')];
       const hit = decos.find(d => { const r = d.getBoundingClientRect(); return x >= r.left - 16 && x <= r.right + 16 && y >= r.top - 16 && y <= r.bottom + 16; });
-      if (!hit) { sayFresh(); say([S.OPS.pattern.none]); return false; }
+      if (!hit) { sayFresh(); say([S.OPS.pattern.none]); opDrop('lattice', 'none', false); return false; }
       const k = hit.dataset.kind;
-      if (k === 'lattice') { setTimeout(() => done(true), 600); return true; }
-      sayFresh(); say([S.OPS.pattern[k] || S.OPS.pattern.none]); return false;
+      if (k === 'lattice') { setTimeout(() => done(true), 600); lastSaid = ''; opDrop('lattice', k, true); return true; }
+      sayFresh(); say([S.OPS.pattern[k] || S.OPS.pattern.none]); opDrop('lattice', k, false); return false;
     });
   },
   trace(board, row, ctx, done) {    // 6.2: the register's 雷鋽 as tracing paper laid over the card's 雷鋽
@@ -1988,7 +2076,7 @@ const OPS_UI = {
     tracer.style.touchAction = 'none'; tracer.style.cursor = 'grab';
     tracer.addEventListener('pointerdown', e => { if (ok) return; e.preventDefault(); tracer.setPointerCapture(e.pointerId); d = [e.clientX, e.clientY, dx, dy]; });
     tracer.addEventListener('pointermove', e => { if (!d) return; dx = d[2] + e.clientX - d[0]; dy = d[3] + e.clientY - d[1]; put(); });
-    const up = () => { if (!d) return; d = null; check(); };
+    const up = () => { if (!d) return; d = null; check(); lastSaid = ''; opDrop('tracer', `${Math.round(dx)},${Math.round(dy)},${rot}°`, ok); };
     tracer.addEventListener('pointerup', up); tracer.addEventListener('pointercancel', up);
     wrapC.addEventListener('wheel', e => { e.preventDefault(); if (ok) return; rot += e.deltaY > 0 ? 1.5 : -1.5; put(); check(); }, { passive: false });
     const rl = mk('button', 'rotbtn', '⟲'), rr = mk('button', 'rotbtn', '⟳');
@@ -2251,27 +2339,29 @@ async function pushRubble() {
   updateHint(); say(S.RUBBLE_LOOSE);
 }
 function pickTorch() {
+  T.track('pick', { w: 'torch' });
   state.torch = true; lampOn = true; save(); sfx('click');
   floorTorch.visible = false; floorLight.intensity = 0; applyLighting(); say(S.TORCH_LINES); updateHint();
 }
 function pickBook() {
   state.book = true; for (const p of S.PAGES) if (p.where === 'book') notebook.addPage(p.id); save(); sfx('paper');
   floorBook.visible = false; $('b-book').hidden = false; updateHint();
-  bookLinesPending = true; notebook.open('pLast');
+  bookLinesPending = true; notebook.open('pLast', 'pickup');
   T.track('book');
 }
 function pickPage(id) {
+  T.track('pick', { w: 'page', id, nm: zh(S.PAGE_BY_ID[id]?.title || id), jar: !!inspector.open });
   notebook.addPage(id); sfx('paper'); pageMeshes[id].visible = false; notebook.flash = id;   // the next time the book opens, this page is pointed out
   if (inspector.open) inspector.close();
   const p = S.PAGE_BY_ID[id]; toast(tr('捡到一张散页：') + p.title, 2400);
-  if (id === 'pF' && state.book && !state.tut.includes('guide-fig')) { state.figGuide = 'book'; save(); notebook.open(id); return; }   // the notes-to-object guide starts here
-  if (state.book) { notebook.open(id); if (S.PAGE_PICK[id]) pickThought = S.PAGE_PICK[id]; } else say([tr('像是从哪本笔记里掉出来的。')]);
+  if (id === 'pF' && state.book && !state.tut.includes('guide-fig')) { state.figGuide = 'book'; save(); notebook.open(id, 'pickup'); return; }   // the notes-to-object guide starts here
+  if (state.book) { notebook.open(id, 'pickup'); if (S.PAGE_PICK[id]) pickThought = S.PAGE_PICK[id]; } else say([tr('像是从哪本笔记里掉出来的。')]);
 }
 function useWater() {
   if (state.stage === 'revealed') {   // v3.3: washing the card and filling the ladle happen here, in either order (two presses of E)
-    if (carry.card && !carry.washed) { carry.washed = true; sfx('water'); rootOf('mingciB')?.redraw('washed'); say(S.STEPS.wash.lines); updateHint(); return; }
+    if (carry.card && !carry.washed) { carry.washed = true; T.track('step', { s: 'wash' }); sfx('water'); rootOf('mingciB')?.redraw('washed'); say(S.STEPS.wash.lines); updateHint(); return; }
     if (!carry.ladle) { say([S.STEPS.water.noLadle]); return; }
-    if (!carry.water) { carry.water = true; sfx('water'); say([S.STEPS.water.line]); updateHint(); return; }
+    if (!carry.water) { carry.water = true; T.track('step', { s: 'water' }); sfx('water'); say([S.STEPS.water.line]); updateHint(); return; }
     say([carry.card ? tr('勺里已经有水了。') : S.STEPS.ink.noCard]); return;
   }
   const kind = lampLit() ? 'torch' : 'dark';
@@ -2296,18 +2386,20 @@ function updateHint() {
   el.textContent = msg; el.hidden = !msg || mode !== 'fp' || !started || cine;
 }
 const within = (o, d) => o && o.visible && Math.hypot(o.position.x - P.feet.x, o.position.z - P.feet.z) < d;
+const lookCount = {};   // how many times each thing has been taken up this visit
 function use() {
   if (inspector.open) { inspector.close(); return; }
   // the first two things are forgiving: no need to aim at them
   if (!state.torch && within(floorTorch, 1.6)) { pickTorch(); return; }
   if (state.torch && !state.book && within(floorBook, 1.6) && !(lookTarget?.type === 'interact' && lookTarget.it.label !== tr('塌下来的砖土'))) { pickBook(); return; }
-  const t = lookTarget; if (!t) return;
-  if (t.type === 'interact') t.it.use();
+  const t = lookTarget; if (!t) { if (lookBlock) T.track('far', lookBlock); return; }
+  if (t.type === 'interact') { T.track('use', { w: zh(t.it.label) }); t.it.use(); }
   else if (t.type === 'artifact') {
     const id = t.item.id;
-    if (state.stage === 'revealed' && id === 'shao' && !carry.ladle) { carry.ladle = true; t.root.visible = false; sfx('paper'); say([S.STEPS.ladle.line]); updateHint(); return; }
-    if (state.stage === 'revealed' && id === 'mingciB' && !carry.card) { carry.card = true; t.root.visible = false; sfx('paper'); say([S.STEPS.take.line]); updateHint(); return; }
+    if (state.stage === 'revealed' && id === 'shao' && !carry.ladle) { carry.ladle = true; T.track('step', { s: 'ladle' }); t.root.visible = false; sfx('paper'); say([S.STEPS.ladle.line]); updateHint(); return; }
+    if (state.stage === 'revealed' && id === 'mingciB' && !carry.card) { carry.card = true; T.track('step', { s: 'card' }); t.root.visible = false; sfx('paper'); say([S.STEPS.take.line]); updateHint(); return; }
     if (state.stage === 'revealed' && id === 'yantai') { useInkstone(); return; }
+    lookCount[id] = (lookCount[id] || 0) + 1; T.track('look', { o: id, on: zh(t.item.name), k: lookCount[id], d: +lookDist.toFixed(2) });
     inspector.show(t); tutDid('inspect');
   } else if (t.type === 'lid') pushLid(t.point);
 }
@@ -2367,7 +2459,7 @@ async function useInkstone() {
     if (!carry.water) { say([S.STEPS.ink.dry]); return; }
     if (!carry.card) { say([S.STEPS.ink.noCard]); return; }
     if (!carry.washed) { say([S.STEPS.ink.unwashed]); return; }
-    sfx('grind'); carry.ink = true; updateHint(); await say([S.STEPS.ink.line]); return;
+    sfx('grind'); carry.ink = true; T.track('step', { s: 'ink' }); updateHint(); await say([S.STEPS.ink.line]); return;
   }
   if (!state.letter) { openLetter(); return; }
   openComposer();
@@ -2387,7 +2479,7 @@ function openLetter() {
   const step = () => {
     if (n >= full.length) return stop();
     n++; ink.textContent = full.slice(0, n);
-    if (n >= full.length) { stop(); state.letter = true; save(); hold.textContent = tr('写好了'); hold.disabled = true; updateHint(); }
+    if (n >= full.length) { stop(); state.letter = true; T.track('step', { s: 'letter' }); save(); hold.textContent = tr('写好了'); hold.disabled = true; updateHint(); }
   };
   const start = e => { e.preventDefault(); if (e.pointerId != null) { try { hold.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } } if (!timer && n < full.length) timer = setInterval(step, isEN ? 22 : 70); };   // English has about four times the letters
   hold.addEventListener('pointerdown', start); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => hold.addEventListener(t, stop));
@@ -2413,7 +2505,7 @@ function openComposer() {
       if (S.CARD_LET_GO[w]) { gone.add(w); line = S.CARD_LET_GO[w]; } else { kept.add(w); line = ''; }
       draw();
     });
-    $('cp-go').onclick = () => { el.hidden = true; written(); };
+    $('cp-go').onclick = () => { el.hidden = true; T.track('step', { s: 'name', kept: [...kept], gone: [...gone] }); written(); };
     $('cp-back').onclick = () => { el.hidden = true; };
   };
   draw(); el.hidden = false;
@@ -2490,7 +2582,7 @@ function ending() {
       ${reconstructionNotes()}
       <p>${tr('第三人称视角已解锁：再走一遍时，按 V 可以看见镜中那个人的样子。')}</p>
       <div class="row"><button id="e-again">${tr('再走一遍')}</button><button class="ghost" id="e-epi">${tr('回到尾声')}</button></div></div>`;
-    $('e-again').onclick = () => { state = { ...fresh(), cleared: true }; save(); location.reload(); };
+    $('e-again').onclick = () => { T.track('again'); T.setWhy('again'); state = { ...fresh(), cleared: true }; save(); location.reload(); };
     $('e-epi').onclick = showEpi; el.scrollTop = 0;
   };
   showEpi();
@@ -2511,7 +2603,7 @@ async function opening() {
 /* ---------- loop ---------- */
 const clock = new THREE.Clock(); let hintT = 0, lowT = 0;
 // resolution follows the frame rate: each second, under ~30 fps → 20% fewer pixels per side; steadily over ~50 fps → a little more (never above what failed before)
-const perf = { last: 0, n: 0, sum: 0, good: 0, warned: false };
+const perf = { last: 0, n: 0, sum: 0, good: 0, warned: false, logged: 0 };
 function adaptRes() {
   const now = performance.now(), d = now - perf.last; perf.last = now;
   if (document.hidden || d > 1000 || d <= 0) { perf.n = 0; perf.sum = 0; return; }
@@ -2522,11 +2614,12 @@ function adaptRes() {
   if (avg > 33 && pixRatio > PR_MIN) { prCeil = Math.min(prCeil, pixRatio * 0.95); next = Math.max(PR_MIN, pixRatio * 0.8); perf.good = 0; }
   else if (avg < 20) { if (++perf.good >= 3 && pixRatio < prCeil) { next = Math.min(prCeil, pixRatio * 1.12); perf.good = 0; } }
   else perf.good = 0;
-  if (Math.abs(next - pixRatio) > 0.01) { pixRatio = next; renderer.setPixelRatio(pixRatio); resize(); }
+  if (Math.abs(next - pixRatio) > 0.01) { if (next < pixRatio && started && ++perf.logged <= 20) T.track('perf', { pr: +next.toFixed(2), fps: +(1000 / avg).toFixed(1) }); pixRatio = next; renderer.setPixelRatio(pixRatio); resize(); }
   // still slow at the lowest resolution: most likely the browser isn't using the graphics card
-  if (!perf.warned && started && pixRatio <= PR_MIN + 0.01 && avg > 45) { perf.warned = true; toast(S.PERF_MSG.slow, 9000); }
+  if (!perf.warned && started && pixRatio <= PR_MIN + 0.01 && avg > 45) { perf.warned = true; toast(S.PERF_MSG.slow, 9000); T.track('perf', { warn: 'slow', fps: +(1000 / avg).toFixed(1) }); }
 }
 // messages when he can't go on: timed in real seconds (dt is capped, and slow machines would wait far too long)
+let roomAt = '', roomNew = '', roomSince = 0;
 let blockMs = 0, climbMs = 0, msgUntil = 0, lastNow = performance.now(), simT = 0; const trail = [];
 const fwd = new THREE.Vector3(), right = new THREE.Vector3(), dirH = new THREE.Vector3();
 let torchNag = 0;
@@ -2572,12 +2665,13 @@ function frame() {
     if (pushing && P.climbFail) climbMs += realDt; else climbMs = 0;
     if (blockMs > 250 && now > msgUntil) {
       const room = P.lowAhead || availableHeight(dirH);
-      const msg = P.stance === 'crawl' || room <= stanceH('crawl') + 0.02 ? S.MOVE_MSG.narrow : P.stance === 'crouch' ? S.MOVE_MSG.lowCrouch : coarse ? S.MOVE_MSG.lowTouch : S.MOVE_MSG.low;
-      toast(msg, 3200); msgUntil = now + 3400; blockMs = 0;
+      const mk = P.stance === 'crawl' || room <= stanceH('crawl') + 0.02 ? 'narrow' : P.stance === 'crouch' ? 'lowCrouch' : coarse ? 'lowTouch' : 'low';
+      toast(S.MOVE_MSG[mk], 3200); msgUntil = now + 3400; blockMs = 0; T.track('blocked', { m: mk });
     }
-    if (climbMs > 450 && now > msgUntil) { toast(P.climbSide ? S.MOVE_MSG.climbSide : P.runUp ? S.MOVE_MSG.climbRun : coarse ? S.MOVE_MSG.climbFailTouch : S.MOVE_MSG.climbFail, 4200); msgUntil = now + 4400; climbMs = 0; }
+    if (climbMs > 450 && now > msgUntil) { const mk = P.climbSide ? 'climbSide' : P.runUp ? 'climbRun' : coarse ? 'climbFailTouch' : 'climbFail'; toast(S.MOVE_MSG[mk], 4200); msgUntil = now + 4400; climbMs = 0; T.track('climb', { ok: false, m: mk, run: !!P.runUp }); }
     P.lowAhead = false;
     document.getElementById('zone').textContent = zoneOf(P.feet.x, P.feet.z);
+    { const r = roomNow(); if (r !== roomNew) { roomNew = r; roomSince = now; } else if (r !== roomAt && now - roomSince > 500) { if (roomAt) T.track('room', { from: roomAt, to: r }); roomAt = r; } }
     if (P.canClimb) { hintT += dt; if (hintT > 0.6 && performance.now() > msgUntil) { toast(S.MOVE_MSG.canClimb); hintT = -2; } } else if (hintT > 0) hintT = 0;
     document.getElementById('meta').textContent = `X ${P.feet.x.toFixed(2)} m · ${tr('身体高度')} ${P.height.toFixed(2)} m · ${stance}`;
   }
@@ -2587,7 +2681,7 @@ function frame() {
   // v3.3: climbing back into the coffin for the last time without the water or the card — say so, don't stop him
   if (P.feet.x > 3.3 && !state.tut.includes('junction')) tutDid('rearIn');   // 11-28: got into the rear chamber
   if (state.lidOpen && inCoffin() && P.feet.y < 0.4 && !state.tut.includes('lidIn')) tutDid('lidIn');
-  { const inC = inCoffin(); if (inC && !wasInCoffin && state.stage === 'revealed' && carry.ladle && !carry.ink) { const l = !carry.water ? S.STEPS.ink.dry : !carry.card ? S.STEPS.ink.noCard : !carry.washed ? S.STEPS.ink.unwashed : ''; if (l) say([l]); } wasInCoffin = inC; }
+  { const inC = inCoffin(); if (inC && !wasInCoffin && state.stage === 'revealed') T.track('step', { s: 'intoCoffin', ladle: carry.ladle, water: carry.water, card: carry.card, washed: carry.washed }); if (inC && !wasInCoffin && state.stage === 'revealed' && carry.ladle && !carry.ink) { const l = !carry.water ? S.STEPS.ink.dry : !carry.card ? S.STEPS.ink.noCard : !carry.washed ? S.STEPS.ink.unwashed : ''; if (l) say([l]); } wasInCoffin = inC; }
   // full-screen paper overlays hide the tomb: skip drawing it (saves battery on phones)
   if (dawnPaint) dawnPaint();
   if (!(notebook.isOpen || !$('memory').hidden || !$('ending').hidden || !$('composer').hidden)) { renderer.render(scene, camera); adaptRes(); } else perf.n = 0;
@@ -2648,7 +2742,7 @@ document.getElementById('go').onclick = () => {
   T.setPlaying(true); if (!started) T.track('start', { resumed: !!(state.torch || state.book) });
   if (!started) {
     started = true; setMode('fp');
-    if (SOFT_GL && !perf.warned) { perf.warned = true; setTimeout(() => toast(S.PERF_MSG.soft, 9000), 9000); }   // after the opening captions
+    if (SOFT_GL && !perf.warned) { perf.warned = true; setTimeout(() => toast(S.PERF_MSG.soft, 9000), 9000); T.track('perf', { warn: 'soft', gl: GL_NAME.slice(0, 80) }); }   // after the opening captions
     if (!state.torch && !state.book) opening();
     else if (has('leiHand') && state.stage === 'explore') finale();   // closed the game between the last comparison and the dark
   }
@@ -2657,7 +2751,7 @@ document.getElementById('go').onclick = () => {
 const restartBtn = document.getElementById('restart'); let restartArmed = false;
 restartBtn.onclick = () => {
   if (!restartArmed) { restartArmed = true; restartBtn.textContent = tr('确定？进度会清空'); setTimeout(() => { restartArmed = false; restartBtn.textContent = tr('重新开始'); }, 4000); return; }
-  state = { ...fresh(), cleared: state.cleared }; save(); location.reload();
+  T.track('restart'); T.setWhy('restart'); state = { ...fresh(), cleared: state.cleared }; save(); location.reload();
 };
 if (DEV) window.__game = { lid, pushLid,  get state() { return state; }, notebook, P, inspector, use, artifacts: () => artifacts, finale, reveal, dawn, carry,
   runCompare, succeed, clueFound, lookedAt, pickPage, applyResults, runAuto, cond, showMemory, stuck, memoryPicture, keysOf, COFFIN, coffinRoot,

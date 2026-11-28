@@ -188,7 +188,8 @@ const h = (tag, attrs = {}, ...kids) => {
 // a thing that can be put beside something else (click → the comparison table)
 const thing = (el, key, title = tr('放在旁边看')) => { el.dataset.thing = key; el.tabIndex = 0; el.title = title; return el; };
 
-export function createNotebook({ state, save, getArtifact, onOpenChange, onCompare, memoryPicture, replayMemory, sfx = () => {} }) {
+// onView(pages, how): play data — the pages in view each time they change while the book is open ([{ id: section id, part: its n-th page }], how it got there)
+export function createNotebook({ state, save, getArtifact, onOpenChange, onCompare, memoryPicture, replayMemory, onView = () => {}, sfx = () => {} }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const root = h('div', { class: 'nb', hidden: true, role: 'dialog', 'aria-label': tr('笔记本') });
   const bar = h('div', { class: 'nb-bar' }, h('span', { class: 'tip' }, tr('点一条推断、一段记忆、登记表或笔记里的一条，可以拿去和别的东西放在一起看。')),
@@ -405,6 +406,7 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
   /* ---------- the book: spreads, sticky tabs, page turning ---------- */
   const STICKY_COLORS = ['#e9b8b0', '#f1d9a6', '#c9dcb5', '#b6d3d6', '#c7c4e2', '#e8c6d9', '#d9ccb0', '#bcd4c2', '#f0c9a8', '#c1cde0', '#e3d3a8', '#cfe0c4'];
   let at = 0, two = true, gotoId = 'reg', flipping = null; const hidingDed = new Set();
+  let viewHow = 'open', viewKey = '';   // how the pages in view got there: open | corner | drag | key | sticky | write | resize
   const bk = h('div', { class: 'bk' }), stk = h('div', { class: 'stk' }), spread = h('div', { class: 'spread' });
   const slotL = h('div', { class: 'slot L' }), slotR = h('div', { class: 'slot R' });
   const cornerN = h('button', { class: 'corner next', title: tr('翻到下一页（→）'), 'aria-label': tr('下一页') });
@@ -441,6 +443,9 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
     if (two) { slotL.replaceChildren(pageEl(P[at])); slotR.replaceChildren(pageEl(P[at + 1])); }
     else { slotL.replaceChildren(); slotR.replaceChildren(pageEl(P[at])); }
     for (const d of P.slice(at, at + n)) if (d.sec?.note) readPage(d.sec.id);
+    { const pages = P.slice(at, at + n).filter(d => d && !d.blank).map(d => ({ id: d.sec.id, part: P.slice(0, P.indexOf(d) + 1).filter(x => x.sec?.id === d.sec.id).length }));
+      const key = pages.map(p => p.id + '#' + p.part).join(' ');
+      if (!root.hidden && key !== viewKey) { viewKey = key; onView(pages, viewHow); } viewHow = 'resize'; }
     drawStickies(P);
     cornerP.hidden = at === 0; cornerN.hidden = at + n >= P.length;
     // after the reveal, the first time the deduction page is open: “墓主人” fades and becomes “我”
@@ -463,7 +468,7 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
     stk.replaceChildren(...tabs.map(([d, i], k) => {
       const last = P.findLastIndex(x => x.sec?.id === d.sec.id);
       return h('button', { class: 'sticky' + (last >= at && i < at + n ? ' cur' : ''), style: `top:${14 + k * gap}px;background:${STICKY_COLORS[k % STICKY_COLORS.length]}`,
-        onclick: () => flipTo(i - (i % n)) }, d.sec.sticky, d.sec.note && !state.read.includes(d.sec.id) ? h('span', { class: 'dot' }, '•') : null); }));
+        onclick: () => { viewHow = 'sticky'; flipTo(i - (i % n)); } }, d.sec.sticky, d.sec.note && !state.read.includes(d.sec.id) ? h('span', { class: 'dot' }, '•') : null); }));
   }
 
   // 一张纸翻过去：front 是翻起来的这一面，back 是它的背面，under 是露出来的下面一页。k 从 0 到 1。
@@ -548,7 +553,8 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
       };
       btn.onpointerup = btn.onpointercancel = async () => {
         btn.onpointermove = btn.onpointerup = btn.onpointercancel = null;
-        if (!f) { flipTo(t); return; }
+        if (!f) { viewHow = 'corner'; flipTo(t); return; }
+        viewHow = 'drag';
         const go = k > .4; await animate(f, k, go ? 1 : 0, 520); f.end(go);
       };
     };
@@ -556,8 +562,8 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
   cornerDrag(cornerN, 1); cornerDrag(cornerP, -1);
   addEventListener('keydown', e => {
     if (root.hidden) return;
-    if (e.code === 'ArrowRight' || e.code === 'PageDown') { e.preventDefault(); flipBy(1); }
-    if (e.code === 'ArrowLeft' || e.code === 'PageUp') { e.preventDefault(); flipBy(-1); }
+    if (e.code === 'ArrowRight' || e.code === 'PageDown') { e.preventDefault(); viewHow = 'key'; flipBy(1); }
+    if (e.code === 'ArrowLeft' || e.code === 'PageUp') { e.preventDefault(); viewHow = 'key'; flipBy(-1); }
   });
   let lastSize = '';
   new ResizeObserver(() => {
@@ -577,11 +583,13 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
   const api = {
     get isOpen() { return !root.hidden; },
     // open('reg' | 'ded' | 'mem' | 'thoughts' | 页 id)：翻到那一部分
-    open(where) {
+    // how (play data): key | btn | slip | pickup | back | auto | write
+    open(where, how = 'auto') {
       if (where) gotoId = where;
-      root.hidden = false; onOpenChange?.(true); draw();
+      const was = !root.hidden;
+      viewHow = was ? how : 'open'; root.hidden = false; if (!was) viewKey = ''; onOpenChange?.(true, how, was); draw();
     },
-    close() { if (root.hidden) return; root.hidden = true; onOpenChange?.(false); },
+    close() { if (root.hidden) return; root.hidden = true; viewKey = ''; onOpenChange?.(false); },
     toggle() { api.isOpen ? api.close() : api.open(); },
     // write register lines in front of the player: open at the line, a character every 0.4 s, wait for a click, close.
     // unq: the line is already written; its question mark fades.
@@ -589,7 +597,7 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
       return new Promise(async res => {
         const wasOpen = !root.hidden;
         if (unqMode) fields.forEach(f => unq.add(f)); else fields.forEach(f => hiding.add(f));
-        api.open('f:' + fields[0]);
+        api.open('f:' + fields[0], 'write');
         await new Promise(r => setTimeout(r, 650));
         if (unqMode) { spread.querySelectorAll('.qm').forEach(q => { if (fields.includes(q.parentElement?.dataset.fill)) q.classList.add('out'); }); await new Promise(r => setTimeout(r, 1500)); }
         else for (const f of fields) {
@@ -613,7 +621,7 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
       return new Promise(async res => {
         const wasOpen = !root.hidden;
         ids.forEach(id => hidingDed.add(id)); dirty = true;
-        api.open('f:ded:' + ids[0]);
+        api.open('f:ded:' + ids[0], 'write');
         await new Promise(r => setTimeout(r, 600));
         for (const id of ids) {
           const slot = spread.querySelector(`[data-dedw="${id}"]`); hidingDed.delete(id); if (!slot) continue;
