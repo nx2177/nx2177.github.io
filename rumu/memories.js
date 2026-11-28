@@ -80,21 +80,19 @@ const SCENES = {
     lamp(sc, 0.9, 0.85, -0.3, 3); sc.add(new THREE.AmbientLight(0x3a2618, 0.6));
     cam.position.set(0.25, 1.35, 1.4); cam.lookAt(-0.1, 1.25, 0);
   }],
-  m4: [(sc, cam) => {   // 大瓠 (v3.5): his own hall at lamp-time; on a low table the family's lacquer cups, compartment tray and platter, new and bright;
-    // in front a hand holding the lacquer ladle over a cup; across the table, guests as shadows, laughing (heads tilted back)
+  m4: [(sc, cam) => {   // 步障: a thin silk screen with a seated shadow behind it; a low table with the cup and the box; lamplight
     wallBack(sc, 0x2a1a10, -1.6); floor(sc);
-    const frame = mat(0x1a0e08, 0.5);
-    const table = box(1.3, 0.06, 0.6, mat(0x1c0f08, 0.35)); table.position.set(0, 0.32, 0.2); sc.add(table);
-    for (const x of [-0.6, 0.6]) for (const z of [-0.05, 0.45]) { const l = box(0.04, 0.3, 0.04, frame); l.position.set(x, 0.15, z); sc.add(l); }
-    const tray = art('tuopan1', 1.5); tray.position.set(0.05, 0.35, 0.1); sc.add(tray);
-    const cup = art('erbei', 2.4); cup.position.set(-0.3, 0.35, 0.32); cup.rotation.y = 0.4; sc.add(cup);
-    const cup2 = art('erbei', 2.4); cup2.position.set(0.12, 0.37, 0.08); cup2.rotation.y = -0.6; sc.add(cup2);
-    const ge = art('ge1', 1.6); ge.position.set(0.42, 0.35, 0.3); ge.rotation.y = -0.2; sc.add(ge);
-    const ladle = art('shao', 2.2); ladle.position.set(-0.18, 0.5, 0.28); ladle.rotation.set(0.1, 0.9, -0.35); sc.add(ladle);
-    const hd = hand(0xae8460, 0.1); hd.scale.setScalar(0.75); hd.position.set(0.06, 0.6, 0.3); hd.rotation.z = -0.3; sc.add(hd);
-    for (const [x, s] of [[-0.55, 0.9], [0, 0.95], [0.55, 0.88]]) { const g = figure(0x0c0806); g.position.set(x, -0.3, -0.55); g.scale.setScalar(s); g.rotation.x = -0.12; sc.add(g); }
-    lamp(sc, 0.7, 0.4, 0.45, 2.8); lamp(sc, -0.75, 0.4, -0.1, 2); sc.add(new THREE.AmbientLight(0x3a2416, 0.7));
-    cam.position.set(0, 0.9, 1.55); cam.lookAt(0, 0.45, -0.1);
+    const silk = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.3), mat(0xe8d8b0, 1, { transparent: true, opacity: 0.55, side: THREE.DoubleSide, emissive: 0x3a2a14 }));
+    silk.position.set(0, 0.75, -0.5); sc.add(silk);
+    const frame = mat(0x1a0e08, 0.5); for (const x of [-0.92, 0.92]) { const p = box(0.04, 1.5, 0.04, frame); p.position.set(x, 0.75, -0.5); sc.add(p); }
+    const shadow = figure(0x0c0806); shadow.position.set(0.2, -0.25, -0.95); shadow.scale.setScalar(0.85); sc.add(shadow);
+    const back = new THREE.PointLight(0xffc070, 3, 4, 1.5); back.position.set(0.5, 0.9, -1.3); sc.add(back);
+    const table = box(1.1, 0.06, 0.55, mat(0x1c0f08, 0.35)); table.position.set(0, 0.32, 0.25); sc.add(table);
+    for (const x of [-0.5, 0.5]) for (const z of [0.05, 0.45]) { const l = box(0.04, 0.3, 0.04, frame); l.position.set(x, 0.15, z); sc.add(l); }
+    const cup = art('erbei', 2.4); cup.position.set(-0.22, 0.35, 0.3); cup.rotation.y = 0.4; sc.add(cup);
+    const ge = art('ge1', 1.7); ge.position.set(0.22, 0.35, 0.22); ge.rotation.y = -0.2; sc.add(ge);
+    lamp(sc, 0.62, 0.4, 0.45, 2.5); sc.add(new THREE.AmbientLight(0x3a2416, 0.7));
+    cam.position.set(0, 0.85, 1.5); cam.lookAt(0, 0.5, -0.1);
   }],
   m5: [(sc, cam) => {   // 归去: a winter lake shore with the water gone down, a low hill far off; near by, his armrest-table with a cup, an inkstone, an ink stick, an open scroll. Nobody.
     sc.background = new THREE.Color(0x2a2218);
@@ -147,7 +145,7 @@ const SCENES = {
     sc.add(new THREE.AmbientLight(0xffffff, 0.8));
     cam.position.set(0, 0, 1.25); cam.lookAt(0, 0, 0);
   }],
-  m7: [(sc, cam) => {   // 高地 (v3.5): a door half open; inside, a desk with a wooden seal on it; in front a hand passing a name card in; a gentle rise of land beyond the window
+  m7: [(sc, cam) => {   // 高地: a big hand over a small hand, writing on a slip; a gentle rise of land beyond the window
     sc.background = new THREE.Color(0x1d140c);
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(4, 3), mat(0x2a1c12, 1)); wall.position.set(0, 1, -1.2); sc.add(wall);
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 300; const g = cv.getContext('2d');
@@ -155,18 +153,14 @@ const SCENES = {
     g.fillStyle = '#6a7048'; g.beginPath(); g.moveTo(0, 210); g.bezierCurveTo(140, 150, 300, 160, 512, 190); g.lineTo(512, 300); g.lineTo(0, 300); g.fill();
     g.fillStyle = '#545a3a'; g.beginPath(); g.moveTo(0, 250); g.bezierCurveTo(200, 210, 360, 230, 512, 240); g.lineTo(512, 300); g.lineTo(0, 300); g.fill();
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.6), new THREE.MeshBasicMaterial({ map: t })); win.position.set(0.55, 1.2, -1.18); sc.add(win);
-    const wood = mat(0x2e2016, 0.8);
-    const leaf = box(0.7, 2.0, 0.06, wood); leaf.position.set(-0.75, 1.0, 0.1); leaf.rotation.y = 1.1; sc.add(leaf);   // the door, swung half open
-    const post = box(0.08, 2.1, 0.12, wood); post.position.set(-0.45, 1.05, 0.35); sc.add(post);
-    const desk = box(0.9, 0.05, 0.5, mat(0x1e120a, 0.4)); desk.position.set(0.25, 0.45, -0.6); sc.add(desk);
-    for (const x of [-0.15, 0.65]) { const l = box(0.04, 0.42, 0.4, mat(0x1a0e08, 0.5)); l.position.set(x, 0.22, -0.6); sc.add(l); }
-    const seal = box(0.07, 0.06, 0.07, mat(0x8a6a44, 0.6)); seal.position.set(0.3, 0.5, -0.58); sc.add(seal);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), mat(0x8a6a44, 0.6)); knob.position.set(0.3, 0.55, -0.58); sc.add(knob);
-    const card = art('mingciA', 2.2); card.ink.opacity = 0.9; card.rotation.set(Math.PI / 2 - 0.25, 0, Math.PI / 2 + 0.1); card.position.set(0.0, 0.92, 0.75); sc.add(card);
-    const hd = hand(0xae8460, 0.12); hd.position.set(0.17, 0.69, 0.8); hd.rotation.z = -0.4; sc.add(hd);
-    sc.add(new THREE.AmbientLight(0x5a4028, 0.9)); const L = new THREE.DirectionalLight(0xffe0b0, 1.4); L.position.set(0.6, 2, -1); sc.add(L);
-    cam.position.set(-0.3, 1.05, 1.6); cam.lookAt(0.1, 0.75, -0.5);
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.76), new THREE.MeshBasicMaterial({ map: t })); win.position.set(0.1, 1.15, -1.18); sc.add(win);
+    const desk = box(1.6, 0.06, 0.8, mat(0x1e120a, 0.4)); desk.position.set(0, 0.5, 0); sc.add(desk);
+    const card = art('mingciA', 2.4); card.ink.opacity = 0; card.position.set(0, 0.54, 0.05); card.rotation.y = Math.PI / 2 + 0.2; sc.add(card);
+    const brush = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.3, 8), mat(0x6a4a2a, 0.5)); brush.position.set(0.06, 0.68, 0.12); brush.rotation.set(0.3, 0, -0.35); sc.add(brush);
+    const small = hand(0xc49a72, 0.08); small.scale.setScalar(0.7); small.position.set(0.12, 0.62, 0.16); small.rotation.z = -0.3; sc.add(small);
+    const big = hand(0x9c7656, 0.14); big.position.set(0.2, 0.67, 0.2); big.rotation.z = -0.35; sc.add(big);
+    sc.add(new THREE.AmbientLight(0x5a4028, 0.9)); const L = new THREE.DirectionalLight(0xffe0b0, 1.4); L.position.set(0.2, 2, -1); sc.add(L);
+    cam.position.set(-0.35, 1.0, 1.2); cam.lookAt(0.05, 0.75, -0.3);
   }],
 };
 export const frames = id => SCENES[id]?.length || 0;

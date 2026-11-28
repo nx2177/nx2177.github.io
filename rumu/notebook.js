@@ -26,7 +26,7 @@ const CSS = `
 .reg { position: relative; }
 .reg h3 { font: 900 22px var(--font-display); letter-spacing: .4em; text-align: center; margin: 0 0 10px; color: #1d1813; }
 .reg .cont { font-size: 12px; color: #7a6a50; text-align: right; margin: 0 0 6px; }
-.rrow { display: grid; grid-template-columns: 100px 1fr; border: 1px solid #6e604c; margin-top: -1px; font-size: 14px; }
+.rrow { display: grid; grid-template-columns: 84px 1fr; border: 1px solid #6e604c; margin-top: -1px; font-size: 14px; }
 .rrow > div { padding: 5px 7px; min-width: 0; }
 .rrow .k { font: 600 13px var(--font-body); color: #2c241a; white-space: nowrap; background: rgba(110,96,76,.06); border-right: 1px solid #6e604c; }
 .rrow .k.added { font: 18px var(--font-pen); color: var(--ink-pen); background: none; }
@@ -284,10 +284,8 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
     const field = f => { const b = () => row(f.k, h('span', {}, f.parts.map(p => typeof p === 'string' ? h('span', { class: 'pen' }, p) : cell(p))), f.printed ? '' : 'added');
       b.fields = f.parts.filter(p => p.f).map(p => p.f); blocks.push(b); };
     REGISTER_FIELDS.filter(f => f.printed).forEach(field);
-    if (REGISTER_FIELDS.some(f => !f.printed)) {   // v3.5: every line is a printed one now, so no “备注 下面几行是我自己加的”
-      blocks.push(() => row(tr('备注'), h('span', { class: 'pen' }, REG_NOTE)));
-      REGISTER_FIELDS.filter(f => !f.printed).forEach(field);
-    }
+    blocks.push(() => row(tr('备注'), h('span', { class: 'pen' }, REG_NOTE)));
+    REGISTER_FIELDS.filter(f => !f.printed).forEach(field);
     return { id: 'reg', sticky: tr('登记表'), cls: 'form', blocks,
       head: cont => cont ? h('div', { class: 'reg' }, h('div', { class: 'cont' }, tr('（续）'))) : thing(h('h3', {}, tr('墓葬登记表')), 'r:reg', tr('登记表：放在旁边看')),
       wrap: el => { el.classList.add('reg'); mudObs.observe(el); } };
