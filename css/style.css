@@ -67,6 +67,12 @@ a{color:var(--accent)}
 .hs-laptop::after{inset:-40%;filter:blur(12px)}
 .hs-stone{left:63%;top:46.8%;width:6.4%;height:7%}
 .hs-shell{left:68.6%;top:48.2%;width:5.8%;height:7%}
+/* the shovel is drawn over the photo (SVG in the photo's own 1024x768 coordinates) and links to the game */
+.studio-art{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:visible}
+.studio-art .shovel{pointer-events:auto;cursor:pointer;outline:none}
+.studio-art .shovel-body{transition:filter .25s ease}
+.studio-art .shovel:hover .shovel-body,.studio-art .shovel:focus-visible .shovel-body{
+  filter:drop-shadow(0 0 6px rgba(255,214,140,.95)) drop-shadow(0 0 16px rgba(255,170,60,.6))}
 .studio-hint{text-align:center;margin:6px auto 0;padding:0 16px;font-size:13px;letter-spacing:.5px;color:var(--muted);font-style:italic}
 
 /* Essays / writing */

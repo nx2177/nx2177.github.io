@@ -28,8 +28,46 @@
         <a class="hotspot hs-laptop" href="engineering-work.html" aria-label="Open Engineering Work"></a>
         <a class="hotspot hs-stone" href="rooms/room-7.html" aria-label="Open Yellowstone"></a>
         <a class="hotspot hs-shell" href="rooms/room-1.html" aria-label="Open the Caribbean"></a>
+        <svg class="studio-art" viewBox="0 0 1024 768" aria-hidden="false" focusable="false">
+          <defs>
+            <linearGradient id="sv-wood" x1="0" x2="1"><stop offset="0" stop-color="#c8763a"/><stop offset=".25" stop-color="#8a4418"/><stop offset=".7" stop-color="#5a2a0c"/><stop offset="1" stop-color="#3a1906"/></linearGradient>
+            <linearGradient id="sv-steel" x1="0" x2="1"><stop offset="0" stop-color="#9a6440"/><stop offset=".16" stop-color="#5c3a26"/><stop offset=".55" stop-color="#3a2418"/><stop offset="1" stop-color="#22140c"/></linearGradient>
+            <linearGradient id="sv-steel-v" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffcf9a" stop-opacity=".12"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#1a0d06" stop-opacity=".4"/></linearGradient>
+            <radialGradient id="sv-shadow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2a140a" stop-opacity=".6"/><stop offset="1" stop-color="#2a140a" stop-opacity="0"/></radialGradient>
+            <filter id="sv-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+            <filter id="sv-grain" x="-10%" y="-10%" width="120%" height="120%">
+              <feGaussianBlur in="SourceGraphic" stdDeviation=".5" result="b"/>
+              <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="3"/>
+              <feColorMatrix type="saturate" values="0" result="n"/>
+              <feComposite in="b" in2="n" operator="arithmetic" k2="1" k3=".05" k4="-.025" result="c"/>
+              <feComposite in="c" in2="b" operator="in"/>
+            </filter>
+          </defs>
+          <!-- the shovel leaning on the desk: opens the game 入墓 -->
+          <a class="shovel" href="rumu/" aria-label="Play the game: Into the Tomb">
+            <title>入墓 · Into the Tomb</title>
+            <ellipse cx="888" cy="709" rx="34" ry="8" fill="url(#sv-shadow)"/>
+            <path d="M878 707 L950 748 L964 740 L898 703 Z" fill="#2a140a" opacity=".25" filter="url(#sv-soft)"/>
+            <g class="shovel-body"><g filter="url(#sv-grain)">
+              <g transform="translate(885,706) rotate(-12.5)">
+                <rect class="shovel-hit" x="-34" y="-356" width="68" height="360" fill="transparent"/>
+                <path d="M-16 -352 h32 a6 6 0 0 1 6 6 v3 a6 6 0 0 1 -6 6 h-10 v16 h-12 v-16 h-10 a6 6 0 0 1 -6 -6 v-3 a6 6 0 0 1 6 -6 z" fill="url(#sv-wood)"/>
+                <rect x="-5.5" y="-322" width="11" height="214" rx="3" fill="url(#sv-wood)"/>
+                <path d="M-6.5 -118 h13 l5 22 h-23 z" fill="url(#sv-steel)"/>
+                <rect x="-7" y="-121" width="14" height="3.5" rx="1" fill="#7a4a2c"/>
+                <path d="M-29 -96 h58 q2 0 2 3 v52 q0 22 -31 41 q-31 -19 -31 -41 v-52 q0 -3 2 -3 z" fill="url(#sv-steel)"/>
+                <path d="M-29 -96 h58 q2 0 2 3 v52 q0 22 -31 41 q-31 -19 -31 -41 v-52 q0 -3 2 -3 z" fill="url(#sv-steel-v)"/>
+                <path d="M-28.5 -92 v51 q0 20 28.5 38" fill="none" stroke="#f0a060" stroke-width="1.3" opacity=".7"/>
+                <path d="M-28 -96 h57" stroke="#c08050" stroke-width="1.2" opacity=".7"/>
+                <path d="M0 -93 v78" stroke="#140d09" stroke-width="1.6" opacity=".3"/>
+                <line x1="-4.6" y1="-320" x2="-4.6" y2="-122" stroke="#f0a060" stroke-width="1" opacity=".5"/>
+                <path d="M-16 -351 h30" stroke="#f0b47e" stroke-width="1" opacity=".5"/>
+              </g>
+            </g></g>
+          </a>
+        </svg>
       </figure>
-      <p class="studio-hint"><span class="t-en">✦ Try clicking the things in the room — the bookshelf, camera, notebook, laptop, stone, and seashell each open a different corner of this site.</span><span class="t-zh">✦ 试试点击图中的物品——书架、相机、笔记本、电脑、石头和贝壳，各自通往网站的不同角落。</span></p>
+      <p class="studio-hint"><span class="t-en">✦ Try clicking the things in the room — the bookshelf, camera, notebook, laptop, stone, seashell, and shovel each open a different corner of this site.</span><span class="t-zh">✦ 试试点击图中的物品——书架、相机、笔记本、电脑、石头、贝壳和铲子，各自通往网站的不同角落。</span></p>
     </div>
   </section>
 
@@ -132,5 +170,13 @@
   </footer>
 </div>
 <script src="js/lang.js"></script>
+<script>
+document.querySelectorAll('a.shovel').forEach(function (a) {
+  a.addEventListener('click', function () {
+    var l = document.documentElement.getAttribute('data-lang');
+    if (l === 'zh' || l === 'en') a.setAttribute('href', 'rumu/?lang=' + l);
+  });
+});
+</script>
 </body>
 </html>
