@@ -197,13 +197,14 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outl
 .taskhint { position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 26; pointer-events: none;
   font: 600 14px var(--font-body); color: #1a1209; background: var(--lamp); padding: 8px 16px; box-shadow: 0 4px 18px rgba(0,0,0,.6); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .65; } }
-.tut { position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 26; pointer-events: none; max-width: min(760px, 92vw);
-  font: 500 15px/1.6 var(--font-body); color: #f3e7cf; background: rgba(20,14,8,.86); border: 1px solid rgba(232,190,120,.55); padding: 9px 18px; box-shadow: 0 6px 22px rgba(0,0,0,.55); animation: tutin .35s ease-out; }
-.tut b { color: #1a1209; background: var(--lamp); font-weight: 700; font-size: 12px; padding: 1px 7px; margin-right: 10px; vertical-align: 1px; }
+.tut { position: fixed; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom, 0px));   /* above the controls panel at the bottom left */ transform: translateX(-50%); z-index: 26; pointer-events: none; max-width: min(820px, 92vw);   /* 11-28: always at the bottom, as big as the thoughts */
+  font: 500 18px/1.6 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", var(--font-body); color: #f3e7cf; background: rgba(20,14,8,.86); border: 2px solid rgba(232,170,90,.8); padding: 9px 18px; box-shadow: 0 6px 22px rgba(0,0,0,.55); animation: tutin .35s ease-out; }
+.tut b { color: #1a1209; background: var(--lamp); font-weight: 700; font-size: 14px; padding: 1px 7px; margin-right: 10px; vertical-align: 1px; }
 .tut.nbtip { z-index: 37; }
-.tut.insp { top: auto; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 60; }
+.tut.insp { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 60; }
+@media (max-width: 700px) { .tut { font-size: 15px; padding: 8px 14px; } }
 @keyframes tutin { from { opacity: 0; transform: translate(-50%, -6px); } }
-.say { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 38; pointer-events: auto; cursor: pointer;
+.say { position: fixed; left: 50%; bottom: calc(var(--sayB, 96px) + env(safe-area-inset-bottom, 0px));   /* lifted over the 操作 box when that is showing (--sayB set in renderTut) */ transform: translateX(-50%); z-index: 38; pointer-events: auto; cursor: pointer;
   font: 500 18px/1.65 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", var(--font-body); color: #fff; text-shadow: 0 1px 2px #000;
   width: max-content; min-width: min(380px, 86vw); max-width: min(760px, 90vw); text-align: center; transition: opacity .25s; text-wrap: balance;
   background: rgba(14, 11, 8, .78); border: 1px solid rgba(240, 220, 170, .22); border-radius: 14px; padding: 14px 26px 26px;
@@ -1135,6 +1136,10 @@ function opTip() {
   const x = S.OP_TIPS[type]; return { id: 'op-' + type, t: x.t, touch: x.touch };
 }
 let opHow = '';   // the instruction of the operation on screen
+// 11-28: the thought box sits above the 操作 box whenever both are on screen
+function fitSay() { const el = $id('tut'); const r = el && !el.hidden ? el.getBoundingClientRect() : null;
+  document.documentElement.style.setProperty('--sayB', r && r.height ? Math.max(96, Math.round(innerHeight - r.top + 12)) + 'px' : '96px'); }
+if ($id('tut')) { new MutationObserver(() => requestAnimationFrame(fitSay)).observe($id('tut'), { attributes: true, childList: true, subtree: true, characterData: true }); addEventListener('resize', fitSay); }
 function renderTut() {
   const el = $('tut'); if (!el) return;
   if (notebook?.isOpen && el.classList.contains('nbtip')) return;   // the notebook's own guide line stays while it is open
@@ -1671,15 +1676,15 @@ notebook = createNotebook({ state, save, getArtifact, sfx,
     if (!open && nbT0) { const now = performance.now(); T.track('nbx', { s: Math.round((now - nbT0) / 100) / 10, pages: nbPages, ...(nbView ? { pp: nbView.p, ps: Math.round((now - nbView.t) / 100) / 10 } : {}) }); nbT0 = 0; nbView = null; }
     if (open) { if (document.pointerLockElement) document.exitPointerLock(); keys.clear(); climbHeld = false;
       const tip = document.querySelector('.nb-bar .tip'), fig = state.figGuide === 'book';
+      if (tip) tip.style.visibility = bookLinesPending ? 'hidden' : '';   // 11-28: the first look at the book has no instructions on it
       notebook.hlKey = fig ? 'n:pF' : null;
       // the guide line sits at the bottom like every other “操作” line (not in the notebook's top bar)
-      const lit = fig || (!state.tut.includes('nbpick') && !state.tut.includes('nbpick-shown')), el = $('tut');   // 11-22: said once, not every time the book opens
+      const lit = fig || (!bookLinesPending && !state.tut.includes('nbpick') && !state.tut.includes('nbpick-shown')), el = $('tut');   // 11-22: said once, not every time the book opens
       if (lit && !fig) { state.tut.push('nbpick-shown'); save(); }
       if (lit) { $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = fig ? S.FIG_GUIDE.book : S.NB_PICK_TIP; el.classList.add('insp', 'nbtip'); el.hidden = false; tutShown = 'nb'; }
       return; }
     $('tut').classList.remove('nbtip'); tutShown = null; renderTut();
     if (pickThought) { const t = pickThought; pickThought = null; say([t]); }
-    if (bookLinesPending) { bookLinesPending = false; say(S.NOTEBOOK_LINES).then(() => { state.tutOn = true; tutOrigin = P.feet.clone(); save(); }); }
   } });
 function openNotebook(where, how = 'auto') {
   if (!state.book) { toast(tr('笔记本还掉在地上')); return; }
@@ -2387,7 +2392,9 @@ function pickTorch() {
 function pickBook() {
   state.book = true; for (const p of S.PAGES) if (p.where === 'book') notebook.addPage(p.id); save(); sfx('paper');
   floorBook.visible = false; $('b-book').hidden = false; updateHint();
-  bookLinesPending = true; notebook.open('pLast', 'pickup');
+  // 11-28: opens on the register, and the thoughts come at once, over the open book (not after it is closed)
+  bookLinesPending = true; notebook.open('reg', 'pickup');
+  say(S.NOTEBOOK_LINES).then(() => { bookLinesPending = false; const tp = document.querySelector('.nb-bar .tip'); if (tp) tp.style.visibility = ''; state.tutOn = true; tutOrigin = P.feet.clone(); save(); });
   T.track('book');
 }
 function pickPage(id) {
