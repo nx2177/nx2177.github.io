@@ -7,7 +7,19 @@ const OFF = !TRACK_TO && (typeof location === 'undefined' || /[?&](dev|notrack)\
 const rid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
 let pid = null, isNew = false;
 try { pid = localStorage.getItem('rumu_pid'); if (!pid) { pid = rid(); isNew = true; localStorage.setItem('rumu_pid', pid); } } catch (e) { pid = rid(); isNew = true; }
-const sid = rid();
+// this browser is Nan's own: open the game once with ?me (and ?me=0 to undo); the dashboard leaves it out
+let admin = false;
+try {
+  const me = typeof location !== 'undefined' && new URLSearchParams(location.search).get('me');
+  if (me === '0') localStorage.removeItem('rumu_admin'); else if (me !== null) localStorage.setItem('rumu_admin', '1');
+  admin = localStorage.getItem('rumu_admin') === '1';
+} catch (e) {}
+// a reload within 30 s (switching language reloads the page) stays the same visit
+let sid = null, reopened = false;
+try { const o = JSON.parse(sessionStorage.getItem('rumu_sid') || 'null'); if (o && Date.now() - o.t < 30000) { sid = o.sid; reopened = true; } } catch (e) {}
+sid ||= rid();
+const keepSid = () => { try { sessionStorage.setItem('rumu_sid', JSON.stringify({ sid, t: Date.now() })); } catch (e) {} };
+keepSid();
 
 let ctx = () => ({});            // the game sets this: { pt: play time (s), st: stage }
 const queue = [];
@@ -22,7 +34,7 @@ export function track(n, d) {
 }
 export function trackOnce(n, d) { if (once.has(n)) return; once.add(n); track(n, d); }
 
-function body(events) { return JSON.stringify({ pid, sid, ev: events }); }
+function body(events) { return JSON.stringify({ pid, sid, ev: events, ...(admin ? { admin: true } : {}) }); }
 export function flush(beacon = false) {
   if (OFF || !queue.length) return;
   const events = queue.splice(0, queue.length), b = body(events);
@@ -49,12 +61,12 @@ for (const e of ['keydown', 'mousemove', 'mousedown', 'wheel', 'touchstart', 'po
 setInterval(() => { if (playing && !document.hidden && Date.now() - lastInput < 60000) { active++; sessionActive++; } }, 1000);
 setInterval(() => { if (active > 0) { track('hb', { a: active }); active = 0; } flush(); }, 60000);
 addEventListener('visibilitychange', () => { if (document.hidden) { if (active > 0) { track('hb', { a: active }); active = 0; } flush(true); } });
-addEventListener('pagehide', () => { if (active > 0) { track('hb', { a: active }); active = 0; } flush(true); });
+addEventListener('pagehide', () => { keepSid(); if (active > 0) { track('hb', { a: active }); active = 0; } flush(true); });
 
 export function openEvent(extra) {
   const ua = navigator.userAgent;
   const mobile = /Mobi|Android|iPhone|iPad/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
   const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /MicroMessenger/i.test(ua) ? 'WeChat' : /QQBrowser/i.test(ua) ? 'QQ' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Other';
-  track('open', { isNew, mobile, browser, w: screen.width, h: screen.height, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ref: document.referrer ? new URL(document.referrer).hostname : '', ...extra });
+  track('open', { isNew, reopened, mobile, browser, w: screen.width, h: screen.height, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ref: document.referrer ? new URL(document.referrer).hostname : '', ...extra });
   flush();
 }
