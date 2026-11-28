@@ -442,6 +442,11 @@ if (saved && saved.v === 3) { state = { ...fresh(), ...saved };
   if (!saved.v33) { state.memories = (state.memories || []).map(m => m === 'm6' ? 'm7' : m === 'm5' ? 'm6' : m); state.v33 = true; } if (!saved.tut && saved.deds?.length) { state.tut = S.TUTORIAL.map(x => x.id); } }   // older saves already know the controls
 // v3.4 dropped the question “他自己，喜欢的是什么？”: lines a design no longer has are taken off the page
 state.deds = state.deds.filter(d => S.DEDUCTIONS[d.id]);
+// v3.5: the register has four lines (姓名、籍贯 in one; 字、大钱、漆器 gone); ⑤ is gone; 大钱 gives 祖上体面 in the same step
+for (const f of Object.keys(state.fills)) if (!(f in S.FILL)) delete state.fills[f];
+for (const q of ['whence']) delete state.answers[q];
+for (const k of Object.keys(state.struck)) if (!S.DEDUCTIONS[k]) delete state.struck[k];
+if (state.deds.some(d => d.id === 'coinDead') && !state.deds.some(d => d.id === 'zu')) state.deds.push({ id: 'zu', from: state.deds.find(d => d.id === 'coinDead').from || [] });
 // a memory that was set off but not yet shown when the game was closed: let it come again
 state.autoDone = state.autoDone.filter(id => !S.AUTO.find(x => x.id === id)?.then.some(r => r[0] === 'memory' && !state.memories.includes(r[1])));
 // every event carries where he is, his posture and which screen is up (design “游玩数据 v2” §二); each part guarded, since some of it exists only once the game has loaded
@@ -893,7 +898,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF' && DEV) toggleWall();
   if (e.code === 'KeyN') openNotebook(undefined, 'key');
   if (e.code === 'KeyE') use();
-  if (e.code === 'Escape' && inspector.open) inspector.close();
+  if (e.code === 'Escape' && inspector.open) putDown();
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') climbHeld = false; });
 addEventListener('blur', () => { keys.clear(); climbHeld = false; });
@@ -927,7 +932,7 @@ document.getElementById('b-wall').onclick = toggleWall;
 document.getElementById('b-help').onclick = () => { T.track('help'); document.getElementById('ctl').hidden = false; document.getElementById('go').textContent = tr('继续探索'); document.getElementById('restart').hidden = false; document.getElementById('start').hidden = false; if (document.pointerLockElement) document.exitPointerLock(); };
 // feedback (design: 公开发布 · 反馈键): a box, an optional name or contact, and where the player is (they don't see that part)
 function progressNote() {
-  const lines = { name: '①', male: '②', noble: '③', era: '④', gift: '⑤', leiHand: '⑥', apart: '⑦' };
+  const lines = { name: '①', male: '②', noble: '③', era: '④', apart: '⑥前', leiHand: '⑥' };   // v3.5: ⑤ gone, ⑦ is the first half of ⑥
   const done = Object.entries(lines).filter(([id]) => has(id)).map(([, n]) => n).join('');
   const stage = state.cleared ? '已通关' : state.stage === 'explore' ? (cond('full') ? '登记表已填满' : state.book ? '探索中' : '还没捡笔记本') : state.stage;
   return `${stage}；推完的线：${done || '无'}；推断 ${state.deds.length} 条；记忆 ${state.memories.length} 段；游戏内 ${Math.round(state.playT / 60)} 分钟`;
@@ -964,7 +969,7 @@ function progressNote() {
 }
 // what the game looked like when the feedback was written (the player doesn't see this)
 function feedbackSnapshot() {
-  const lines = { name: '①', male: '②', noble: '③', era: '④', gift: '⑤', leiHand: '⑥', apart: '⑦' };
+  const lines = { name: '①', male: '②', noble: '③', era: '④', apart: '⑥前', leiHand: '⑥' };   // v3.5: ⑤ gone, ⑦ is the first half of ⑥
   return {
     stage: state.stage, cleared: !!state.cleared, lang: LANG,
     where: zh(inCoffin() ? tr('棺里') : zoneOf(P.feet.x, P.feet.z)),
@@ -1510,7 +1515,7 @@ const inspector = (() => {
   $('i-swap').onclick = () => openPicker();
   $('i-take').onclick = () => api.takeAway();
   $('i-flip').onclick = () => api.flip();
-  $('i-close').onclick = () => api.close();
+  $('i-close').onclick = () => putDown();
 
   /* operations inside a comparison (design §一.3 有操作的对照) */
   function closeOp() { if (opRun) { T.track('dragx', { op: opRun.op, ok: false, n: opRun.n, bad: opRun.bad, s: Math.round((performance.now() - opRun.t0) / 100) / 10, closed: true }); opRun = null; } if (!opOpen) return; opOpen = false; opHow = ''; $('opstage').hidden = true; $('opstage').replaceChildren(); $('slots').hidden = false; $('icard').hidden = false; }
@@ -1709,12 +1714,23 @@ function lookedAt(it) {
   if (!state.seen.includes(it.id)) { state.seen.push(it.id); notebook.invalidate(); }
   // 2.1: the first of the toilet things in the coffin, while nobody has worked out whether he was a man or a woman
   if (S.TOILETRY.includes(it.id) && !has('female') && !has('male') && state.stage === 'explore') { lines.push(S.FEMALE_GUESS); addDed('female', [], 'guess'); }
-  const tk = S.THOUGHT_SHARE[it.id] || it.id;
-  if (S.THOUGHTS[tk] && !state.thoughtSeen.includes(tk)) { state.thoughtSeen.push(tk); lines.push(S.THOUGHTS[tk]); }
-  for (const s of S.SEEP) if ((s.id === it.id || s.id === kindOf(it.id)) && state.memories.includes(s.after) && !state.seepSeen.includes(s.after + s.id)) { state.seepSeen.push(s.after + s.id); lines.push({ mem: s.mem, t: s.t }); }
+  const tk = S.THOUGHT_SHARE[it.id] || it.id; let tkNow = null; const seepNow = [];
+  if (S.THOUGHTS[tk] && !state.thoughtSeen.includes(tk)) { state.thoughtSeen.push(tk); tkNow = tk; lines.push(S.THOUGHTS[tk]); }
+  for (const s of S.SEEP) if ((s.id === it.id || s.id === kindOf(it.id)) && state.memories.includes(s.after) && !state.seepSeen.includes(s.after + s.id)) { state.seepSeen.push(s.after + s.id); seepNow.push(s.after + s.id); lines.push({ mem: s.mem, t: s.t }); }
   save();
-  if (lines.length) say(lines);
+  if (lines.length) { const lp = lookPending = { tk: tkNow, seep: seepNow }; say(lines).then(() => { if (lookPending === lp) lookPending = null; }); }
   runAuto();
+}
+// v3.5 (design §12): putting a thing down puts its thoughts away too. A first-look line the player hadn't clicked through yet
+// comes back the next time the thing is taken up (those lines are often the hint for how to look at it).
+let lookPending = null;
+function putDown() {
+  if (!inspector.open) return;
+  inspector.close();
+  if (!sayNext && $('say').hidden) { lookPending = null; return; }
+  if (pendingFx.length || flushing) return;   // a conclusion is being written down: let it play out
+  if (lookPending) { const lp = lookPending; lookPending = null; if (lp.tk) state.thoughtSeen = state.thoughtSeen.filter(x => x !== lp.tk); state.seepSeen = state.seepSeen.filter(x => !lp.seep.includes(x)); save(); }
+  sayStop();
 }
 // the crusted coin wiped clean (it stays clean in the save)
 function rubbed(it) {
@@ -1796,6 +1812,7 @@ function applyResults(list, from = []) {
     else if (k === 'answer') { const L = state.answers[a] ||= []; if (!L.includes(b)) { L.push(b); save(); } }
     else if (k === 'memory') { if (!state.memories.includes(a) && !pendingFx.some(f => f.id === a)) pendingFx.push({ type: 'mem', id: a }); }   // counts once it has been shown
     else if (k === 'reveal') pendingReveal = true;
+    else if (k === 'after') pendingFx.push({ type: 'say', lines: [a] });   // v3.5: a line said after the register is written (1.10: the name looks familiar)
   }
   notebook.invalidate();
   if (pendingFx.length) flushMemories();
@@ -1819,7 +1836,7 @@ async function flushMemories() {
   }
   flushing = false;
   runAuto();
-  if (pendingReveal) { pendingReveal = false; const [q, a] = S.SHEET_ANSWER_ON_REVEAL; (state.answers[q] ||= []).includes(a) || state.answers[q].push(a); save();
+  if (pendingReveal) { pendingReveal = false; if (S.SHEET_ANSWER_ON_REVEAL) { const [q, a] = S.SHEET_ANSWER_ON_REVEAL; (state.answers[q] ||= []).includes(a) || state.answers[q].push(a); } save();
     if (inspector.open) inspector.close(); if (notebook.isOpen) notebook.close(); if (state.stage === 'explore') finale(); }
 }
 // the register is full and everything it set off has played: the last question is whose hand wrote it (on to ⑥)
@@ -2106,12 +2123,14 @@ const OPS_UI = {
       sayFresh(); say([S.OPS.pattern[k] || S.OPS.pattern.none]); opDrop('lattice', k, false); return false;
     });
   },
-  trace(board, row, ctx, done) {    // 6.2: the register's 雷鋽 as tracing paper laid over the card's 雷鋽
+  // 6.2: the register's 雷鋽 as tracing paper laid over the card's 雷鋽. v3.5 1.9b (traceLei): the bowl's 雷, dark ink, over the card's 雷 — the first time the player compares hands
+  trace(board, row, ctx, done, glyphs = [2, 3], ink = [150, 40, 20], label = null) {
     const s = 0.62, pic = cardPicture('A', { scale: s });
-    const tracer = cardPicture('A', { scale: s, wood: false, only: [2, 3], color: [150, 40, 20], alpha: 0.72 });
-    const gl = cardLayout('A').slice(2, 4), cx = (CARD_H - gl[0].y) * s, cy = (gl[0].x + (gl[1].x + gl[1].size - gl[0].x) / 2) * s;
+    const tracer = cardPicture('A', { scale: s, wood: false, only: glyphs, color: ink, alpha: 0.72 });
+    const gl = cardLayout('A').slice(glyphs[0], glyphs.at(-1) + 1), cx = (CARD_H - gl[0].y) * s, cy = (gl[0].x + (gl.at(-1).x + gl.at(-1).size - gl[0].x) / 2) * s;
+    const hh = glyphs.length > 1 ? 110 : 62;
     const tg = tracer.getContext('2d'); tg.setTransform(1, 0, 0, 1, 0, 0); tg.globalCompositeOperation = 'destination-over'; tg.fillStyle = 'rgba(250,244,226,.38)';
-    tg.fillRect(cx - 60 * s, cy - 110 * s, 120 * s, 220 * s); tg.strokeStyle = 'rgba(140,120,90,.5)'; tg.strokeRect(cx - 60 * s, cy - 110 * s, 120 * s, 220 * s);
+    tg.fillRect(cx - 60 * s, cy - hh * s, 120 * s, hh * 2 * s); tg.strokeStyle = 'rgba(140,120,90,.5)'; tg.strokeRect(cx - 60 * s, cy - hh * s, 120 * s, hh * 2 * s);
     tracer.className = 'tracer'; tracer.style.transformOrigin = `${cx}px ${cy}px`;
     const wrapC = mk('div', 'cardpic tracewrap'); wrapC.append(pic, tracer);
     let dx = -120, dy = 90, rot = 16, ok = false;
@@ -2127,8 +2146,49 @@ const OPS_UI = {
     wrapC.addEventListener('wheel', e => { e.preventDefault(); if (ok) return; rot += e.deltaY > 0 ? 1.5 : -1.5; put(); check(); }, { passive: false });
     const rl = mk('button', 'rotbtn', '⟲'), rr = mk('button', 'rotbtn', '⟳');
     rl.onclick = () => { if (!ok) { rot -= 1.5; put(); check(); } }; rr.onclick = () => { if (!ok) { rot += 1.5; put(); check(); } };
-    const tray = mk('div', 'tray'); tray.append(mk('div', 'lbl', tr('转一转')), rl, rr);
+    const tray = mk('div', 'tray'); if (label) tray.append(mk('div', 'lbl', label)); tray.append(mk('div', 'lbl', tr('转一转')), rl, rr);
     board.append(wrapC, tray);
+  },
+  traceLei(board, row, ctx, done) { OPS_UI.trace(board, row, ctx, done, [2], [34, 28, 20], S.OPS.traceLei.label); },
+  // v3.5 7.3: lay the ink stick on the inkstone the way one grinds ink; the fingers come down on the worn half of its pattern.
+  // Placeholder drawings (SVG), like the other operation boards.
+  ink(board, row, ctx, done) {
+    const O = S.OPS.ink, NS = 'http://www.w3.org/2000/svg';
+    const stage = mk('div', 'inkstage'); stage.style.cssText = 'position:relative;width:min(560px,80vw);height:min(340px,48vh);';
+    const yan = document.createElementNS(NS, 'svg'); yan.setAttribute('viewBox', '0 0 400 240'); yan.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
+    yan.innerHTML = '<defs><radialGradient id="ys" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#3a2a1c"/><stop offset="1" stop-color="#120b06"/></radialGradient></defs>' +
+      '<rect x="60" y="40" width="280" height="170" rx="26" fill="#5a1d12" stroke="#2a0e08" stroke-width="4"/>' +   // the lacquered inkstone
+      '<rect x="86" y="62" width="228" height="126" rx="16" fill="url(#ys)"/>' +                                    // its dry grinding face
+      '<rect x="92" y="68" width="216" height="40" rx="10" fill="rgba(255,255,255,.04)"/>';
+    stage.append(yan);
+    // the ink stick: a flat bar with a pattern, the right half rubbed smooth
+    const mo = mk('div', 'inkstick'); mo.style.cssText = 'position:absolute;left:4%;top:4%;width:150px;height:36px;';
+    const ms = document.createElementNS(NS, 'svg'); ms.setAttribute('viewBox', '0 0 150 36'); ms.style.cssText = 'width:100%;height:100%;display:block;';
+    let pat = ''; for (let i = 0; i < 7; i++) pat += `<path d="M${10 + i * 9} 8 q4 10 0 20 M${14 + i * 9} 8 q-4 10 0 20" stroke="#4a4a44" stroke-width="1.4" fill="none"/>`;
+    ms.innerHTML = `<rect x="1" y="1" width="148" height="34" rx="8" fill="#151412" stroke="#000" stroke-width="2"/>${pat}<rect x="78" y="4" width="66" height="28" rx="6" fill="#1d1c19"/>`;
+    mo.append(ms); stage.append(mo);
+    const tray = mk('div', 'tray'); tray.append(mk('div', 'lbl', O.label));
+    board.append(stage, tray);
+    let ok = false;
+    draggable(mo, (x, y) => {
+      if (ok) return true;
+      const r = yan.getBoundingClientRect(), fx = (x - r.left) / r.width * 400, fy = (y - r.top) / r.height * 240;
+      if (!(fx > 86 && fx < 314 && fy > 62 && fy < 188)) { sayFresh(); say([O.off]); opDrop('mo', 'off', false); return false; }
+      ok = true; opDrop('mo', 'yan', true); sfx('grind');
+      // snap upright onto the face, as when grinding; a hand comes down and its fingers cover the worn half
+      mo.style.transition = 'transform .35s'; const sr = stage.getBoundingClientRect();
+      const tx = sr.left + sr.width * 0.5 - (mo.getBoundingClientRect().left + mo.offsetWidth / 2) + parseFloat(mo.dataset.dx || 0);
+      const ty = sr.top + sr.height * 0.52 - (mo.getBoundingClientRect().top + mo.offsetHeight / 2) + parseFloat(mo.dataset.dy || 0);
+      mo.style.transform = `translate(${tx}px,${ty}px) rotate(-90deg)`;
+      const hand = document.createElementNS(NS, 'svg'); hand.setAttribute('viewBox', '0 0 400 240'); hand.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .8s;pointer-events:none;';
+      hand.innerHTML = '<g fill="rgba(190,140,100,.78)" stroke="rgba(90,60,40,.6)" stroke-width="1.5">' +
+        '<path d="M150 70 q40 -8 60 6 l-2 14 q-26 -6 -58 -2 z"/><path d="M146 92 q44 -6 64 8 l-3 13 q-28 -6 -60 -3 z"/><path d="M150 114 q38 -4 58 10 l-4 12 q-24 -6 -54 -4 z"/>' +   // fingers over the worn half
+        '<path d="M232 76 q22 18 6 52 l-12 -2 q10 -26 -6 -44 z"/>' +   // the thumb on the other side
+        '<path d="M60 60 q60 -20 92 6 l0 80 q-40 22 -96 10 z" fill="rgba(60,40,28,.85)" stroke="none"/></g>';   // the sleeve
+      stage.append(hand); setTimeout(() => { hand.style.opacity = '1'; }, 380);
+      setTimeout(() => done(true), 1700);
+      return true;
+    });
   },
 };
 
@@ -2436,7 +2496,7 @@ function updateHint() {
 const within = (o, d) => o && o.visible && Math.hypot(o.position.x - P.feet.x, o.position.z - P.feet.z) < d;
 const lookCount = {};   // how many times each thing has been taken up this visit
 function use() {
-  if (inspector.open) { inspector.close(); return; }
+  if (inspector.open) { putDown(); return; }
   // the first two things are forgiving: no need to aim at them
   if (!state.torch && within(floorTorch, 1.6)) { pickTorch(); return; }
   if (state.torch && !state.book && within(floorBook, 1.6) && !(lookTarget?.type === 'interact' && lookTarget.it.label !== tr('塌下来的砖土'))) { pickBook(); return; }
@@ -2444,7 +2504,7 @@ function use() {
   if (t.type === 'interact') { T.track('use', { w: zh(t.it.label) }); t.it.use(); }
   else if (t.type === 'artifact') {
     const id = t.item.id;
-    if (state.stage === 'revealed' && id === 'shao' && !carry.ladle) { carry.ladle = true; T.track('step', { s: 'ladle' }); t.root.visible = false; sfx('paper'); say([S.STEPS.ladle.line]); updateHint(); return; }
+    if (state.stage === 'revealed' && id === 'shao' && !carry.ladle) { carry.ladle = true; T.track('step', { s: 'ladle' }); t.root.visible = false; sfx('paper'); say([S.STEPS.ladle.line, ...(S.STEPS.ladle.more || [])]); updateHint(); return; }
     if (state.stage === 'revealed' && id === 'mingciB' && !carry.card) { carry.card = true; T.track('step', { s: 'card' }); t.root.visible = false; sfx('paper'); say([S.STEPS.take.line]); updateHint(); return; }
     if (state.stage === 'revealed' && id === 'yantai') { useInkstone(); return; }
     lookCount[id] = (lookCount[id] || 0) + 1; T.track('look', { o: id, on: zh(t.item.name), k: lookCount[id], d: +lookDist.toFixed(2) });
