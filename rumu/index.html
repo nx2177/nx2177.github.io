@@ -916,9 +916,9 @@ function feedbackSnapshot() {
   send.onclick = async () => {
     const t = text.value.trim(); if (!t) { msg.textContent = tr('先写点什么再提交'); text.focus(); return; }
     send.disabled = true; msg.textContent = tr('正在发送…');
-    const ok = await T.sendFeedback(t, who.value.trim(), progressNote(), feedbackSnapshot());
-    if (ok) { msg.textContent = tr('收到了，谢谢'); text.value = ''; setTimeout(close, 2000); }
-    else { msg.textContent = tr('没发出去，网络好像不通，过一会儿再试试'); send.disabled = false; }
+    const r = await T.sendFeedback(t, who.value.trim(), progressNote(), feedbackSnapshot());
+    msg.textContent = r === 'sent' ? tr('收到了，谢谢') : tr('网络暂时连不上，已经存下了，下次打开游戏时会自动发出。谢谢');
+    text.value = ''; setTimeout(close, r === 'sent' ? 2000 : 4000);
   };
 }
 document.getElementById('roof').oninput = e => { roofPlane.constant = parseFloat(e.target.value); };

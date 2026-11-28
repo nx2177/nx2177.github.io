@@ -13,7 +13,7 @@ export const EN = {
 "先写点什么再提交": "Write something first",
 "正在发送…": "Sending…",
 "收到了，谢谢": "Got it — thank you",
-"没发出去，网络好像不通，过一会儿再试试": "Couldn't send — the connection seems down. Try again in a bit.",
+"网络暂时连不上，已经存下了，下次打开游戏时会自动发出。谢谢": "Can't reach the server right now — it's saved and will be sent next time you open the game. Thank you!",
 "棺盖能推开：走到棺材长边旁边，对着棺盖按 E 推。盖子很重，要推好几下": "The coffin lid can be pushed: stand by a long side of the coffin, aim at the lid and press E. It is heavy — it takes several pushes",
 "棺盖能推开：走到棺材长边旁边，对着棺盖点「查看/推」。盖子很重，要推好几下": "The coffin lid can be pushed: stand by a long side of the coffin, aim at the lid and tap \"Look/Push\". It is heavy — it takes several pushes",
 "棺盖推开了一边：走到推开的那一侧，贴着棺材，按住空格翻进去": "The lid is pushed aside: go to the open side, get right up to the coffin and hold Space to climb in",
