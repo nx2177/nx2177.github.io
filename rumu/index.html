@@ -74,7 +74,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outl
 .sheet-wrap { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8, 7, 6, .62); overflow-y: auto;
   padding-block: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-bottom, 0px));
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-.sheet { width: min(560px, 100%); background: var(--soot); border: 1px solid var(--line); padding: 28px 28px 24px; display: flex; flex-direction: column; gap: 18px; }
+/* the start sheet is shaped like the tomb seen from the side: a round vault on straight walls */
+.sheet { box-sizing: border-box; width: min(520px, 100%); background: var(--soot); border: 1px solid var(--line); border-radius: 50% 50% 3px 3px / 150px 150px 3px 3px; padding: 78px 36px 26px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 18px; }
 .eyebrow { font: 500 11px var(--font-data); letter-spacing: .1em; text-transform: uppercase; color: var(--dust); }
 .sheet h1 { font: 900 40px/1.1 var(--font-display); margin: 4px 0 0; letter-spacing: .06em; text-wrap: balance; }
 .sheet h1 span { color: var(--lamp); }
@@ -85,10 +86,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outl
 .hrow { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--dust); }
 .hrow input { flex: 1; accent-color: var(--lamp); min-width: 0; }
 .hrow output { font: 13px var(--font-data); color: var(--bone); min-width: 64px; text-align: right; }
-.sheet .go { align-self: flex-start; font: 600 15px var(--font-body); padding: 12px 22px; background: var(--lamp); color: #1a1209; border: 0; }
+.sheet .go { align-self: center; font: 600 15px var(--font-body); padding: 12px 22px; background: var(--lamp); color: #1a1209; border: 0; }
 .sheet .go:disabled { opacity: .5; cursor: wait; }
 .fine { font-size: 12px; color: var(--dust); }
-.sheet .intro p { font: 21px/1.9 var(--font-kai); color: var(--bone); margin: 0; letter-spacing: .04em; }
+.sheet .intro p { font: 21px/1.9 var(--font-kai); color: var(--bone); margin: 0 auto; letter-spacing: .04em; }
+.sheet .intro span { color: var(--lamp); }
+.sheet .ctl { text-align: left; }
 .sheet .intro { margin: 4px 0 6px; }
 .sheet .privacy { font-size: 10px; line-height: 1.4; color: var(--dust); opacity: .45; margin-top: -10px; }
 .fb { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(8, 7, 6, .62); padding: 16px; }
@@ -180,7 +183,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outl
 .card .ibtns { display: flex; gap: 8px; flex-wrap: wrap; }
 .card .ibtns button { font: 500 12px var(--font-body); color: var(--bone); background: rgba(26, 23, 20, .82); border: 1px solid var(--line); padding: 8px 11px; cursor: pointer; }
 @media (pointer: coarse) { .touchbtns { display: flex; } .keys { display: none; } }
-@media (max-width: 560px) { .sheet { padding: 22px 18px; } .sheet h1 { font-size: 32px; } .tools { max-width: 100%; } .where { top: calc(64px + env(safe-area-inset-top, 0px)); } }
+@media (max-width: 560px) { .sheet { padding: 64px 18px 22px; border-radius: 50% 50% 3px 3px / 110px 110px 3px 3px; } .sheet h1 { font-size: 32px; } .tools { max-width: 100%; } .where { top: calc(64px + env(safe-area-inset-top, 0px)); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* story overlays */
@@ -284,7 +287,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outl
 .letterwrap .xpage { width: min(520px, 90vw); background: repeating-linear-gradient(#f3ead6, #f3ead6 33px, #cbd5e6 34px); padding: 20px 24px; line-height: 34px; }
 .letterwrap .scrawl { font: 21px var(--font-pen); color: #23306e; margin: 0; }
 .letterwrap .ink { font: 21px/34px var(--font-brush); color: #120e0a; white-space: pre-wrap; height: 408px; overflow-y: auto; margin-top: 8px; }   /* fixed size: the button must not move while it is held */
-.sheet .row2 { display: flex; gap: 10px; flex-wrap: wrap; }
+.sheet .row2 { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .sheet .alt { font: 500 14px var(--font-body); padding: 12px 18px; background: transparent; color: var(--bone); border: 1px solid var(--line); cursor: pointer; }
 canvas.memorytone { filter: sepia(.38) saturate(1.3) contrast(1.04); }
 </style>
@@ -332,7 +335,7 @@ canvas.memorytone { filter: sepia(.38) saturate(1.3) contrast(1.04); }
     <div>
       <h1>入<span>墓</span></h1>
     </div>
-    <div class="intro"><p>你在一座千年古墓里醒来。</p><p>身边只有一支手电、一本笔记。</p><p>墓主人是谁？你又是谁？</p></div>
+    <div class="intro"><p><span>你</span>在一座<span>千年古墓</span>里醒来。</p><p>身边只有一支手电、一本笔记。</p><p>墓主人是谁？<span>你</span>又是谁？</p></div>
     <dl class="ctl" id="ctl" hidden>
       <dt>WASD / 方向键</dt><dd>移动，Shift 快走</dd>
       <dt>鼠标</dt><dd>环顾（点画面锁定鼠标，Esc 释放）</dd>
@@ -406,6 +409,7 @@ if (isEN) {
     else if (c.nodeType === 1 && c.tagName !== 'SCRIPT' && c.tagName !== 'STYLE') { for (const a of ['aria-label', 'title']) if (c.hasAttribute(a)) c.setAttribute(a, tr(c.getAttribute(a))); walk(c); } } };
   walk(document.body);
   document.querySelector('.sheet h1').innerHTML = 'Into the <span>Tomb</span>';
+  document.querySelector('.sheet .intro').innerHTML = '<p><span>You</span> wake up in a tomb <span>a thousand years old</span>.</p><p>All you have is a flashlight and a notebook.</p><p>Whose tomb is this? And who are <span>you</span>?</p>';
   $id('b-help').textContent = 'Help';
   for (const el of document.querySelectorAll('#fb [placeholder]')) el.placeholder = tr(el.placeholder);
   $id('keys').innerHTML = '<span><b>WASD</b> move</span><span><b>Mouse</b> look</span><span><b>Shift</b> walk fast</span><span><b>C</b> crouch</span><span><b>Z</b> lie down / crawl</span><span><b>Space</b> climb</span><span><b>E</b> look / pick up / push</span><span><b>N</b> notebook</span><span id="key-v" hidden><b>V</b> switch view</span><span><b>Esc</b> free the mouse</span>';
