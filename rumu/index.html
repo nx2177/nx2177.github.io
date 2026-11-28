@@ -1013,6 +1013,7 @@ function tutCurrent(where) {
   if (where === 'insp') return opTip();
   return S.TUTORIAL.find(x => x.where === where && !state.tut.includes(x.id) && (x.after || []).every(a => state.tut.includes(a))
     && (x.need !== 'ded' || tutDedAt)
+    && (x.need !== 'junction' || (P.feet.x > 2.5 && P.feet.x < 3.0 && P.feet.y < 0.3))
     && (x.need !== 'rear' || (P.feet.x > 3.15 && !state.lidOpen)) && (x.need !== 'lidOpen' || (state.lidOpen && !inCoffin())));
 }
 // 11-21: in the magnifier, an operation is taught the first time the object in hand needs it (its next clue still to find),
@@ -1123,7 +1124,7 @@ function updateLook() {
   if ((u.name === 'Coffin_Body' || (u.name === 'Coffin_Lid' && lid.done)) && hit.distance < 1.4 && state.stage === 'explore') {
     lookTarget = { type: 'artifact', item: COFFIN, root: coffinRoot() }; lookLabel(COFFIN.name, tr('E 看看')); return;
   }
-  if (u.name === 'Coffin_Lid' && hit.distance < 1.3 && !lid.done) {
+  if (u.name === 'Coffin_Lid' && hit.distance < 1.3 && !lid.done && besideLid()) {
     lookTarget = { type: 'lid', point: hit.point.clone() };
     el.textContent = tr('棺盖（楠木）'); const s = document.createElement('span'); s.className = 'c inferred'; s.textContent = tr('E 推'); el.append(s); el.hidden = false; return;
   }
@@ -1139,7 +1140,16 @@ function setupLid() {
   lid.pivot = new THREE.Group(); lid.pivot.position.copy(c); scene.add(lid.pivot); lid.pivot.updateMatrixWorld(true); lid.pivot.attach(lid.mesh);
   lid.home = c.clone();
 }
+// 11-28: the lid is pushed only from beside a long side, standing on the floor. From the end (the 前室 doorway) it could only slide
+// lengthwise, which got it counted as opened without opening anything; so there it isn't offered at all
+function besideLid() {
+  if (!lid.pivot || P.feet.y > 0.4) return false;
+  const rel = P.feet.clone().sub(lid.pivot.position); rel.y = 0;
+  const ax = new THREE.Vector3(1, 0, 0).applyAxisAngle(UP, lid.rot), side = new THREE.Vector3(-ax.z, 0, ax.x);
+  return Math.abs(rel.dot(side)) > 0.3 && Math.abs(rel.dot(ax)) < 1.5;
+}
 function pushLid(point) {
+  if (!besideLid()) return;
   if (!lid.pivot || lid.anim || lid.done) return;
   const dir = new THREE.Vector3(lid.pivot.position.x - P.feet.x, 0, lid.pivot.position.z - P.feet.z);
   if (dir.lengthSq() < 1e-4) return; dir.normalize();
@@ -2575,6 +2585,7 @@ function frame() {
   if (inspector.open) inspector.render(dt);
   if (started && !cine && state.book && state.stage === 'explore' && !document.hidden && !overlayOpen()) { state.playT += dt; stuck(); }
   // v3.3: climbing back into the coffin for the last time without the water or the card — say so, don't stop him
+  if (P.feet.x > 3.3 && !state.tut.includes('junction')) tutDid('rearIn');   // 11-28: got into the rear chamber
   if (state.lidOpen && inCoffin() && P.feet.y < 0.4 && !state.tut.includes('lidIn')) tutDid('lidIn');
   { const inC = inCoffin(); if (inC && !wasInCoffin && state.stage === 'revealed' && carry.ladle && !carry.ink) { const l = !carry.water ? S.STEPS.ink.dry : !carry.card ? S.STEPS.ink.noCard : !carry.washed ? S.STEPS.ink.unwashed : ''; if (l) say([l]); } wasInCoffin = inC; }
   // full-screen paper overlays hide the tomb: skip drawing it (saves battery on phones)

@@ -1,5 +1,8 @@
 // 英文版：中文原句 → 英文。由 i18n 的翻译表生成；改英文直接改这里就行（键必须和中文原句一字不差）。
 export const EN = {
+"后室在棺材后面：对着棺盖，按住 W 和空格，翻上去爬进后室": "The rear chamber is behind the coffin: face the lid, hold W and Space to climb up and crawl through",
+"后室在棺材后面：对着棺盖，按住前进和「翻越」，翻上去爬进后室": "The rear chamber is behind the coffin: face the lid, hold forward and \"Climb\" to climb up and crawl through",
+
 "你在一座千年古墓里醒来。": "You wake up in a tomb a thousand years old.",
 "身边只有一支手电、一本笔记。": "All you have is a flashlight and a notebook.",
 "墓主人是谁？你又是谁？": "Whose tomb is this? And who are you?",

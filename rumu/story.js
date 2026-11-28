@@ -745,6 +745,8 @@ export const TUTORIAL = [
   { id: 'book', where: 'world', after: ['move'], done: 'book', t: 'N 打开笔记本：登记表、推断、捡到的笔记都在里面', touch: '点「笔记」打开笔记本：登记表、推断、捡到的笔记都在里面' },
   { id: 'stance', where: 'world', after: ['book'], done: 'stance', wait: 20, t: '墓里很矮，多数地方要蹲着（C）或趴着（Z）走；按住空格，翻过矮的东西', touch: '矮的地方要自己低下去：「蹲」「爬」；按住「翻越」翻过矮的东西' },
   { id: 'look', where: 'world', after: ['book'], done: 'inspect', t: '走到器物跟前，屏幕中间出现它的名字时，按 E 用放大镜看', touch: '走到器物跟前，屏幕中间出现它的名字时，点「查看/推」用放大镜看' },
+  // 11-28：第一次走到前后室连接处（棺材头）时教翻上去爬进后室
+  { id: 'junction', where: 'world', after: ['book'], need: 'junction', done: 'rearIn', t: '后室在棺材后面：对着棺盖，按住 W 和空格，翻上去爬进后室', touch: '后室在棺材后面：对着棺盖，按住前进和「翻越」，翻上去爬进后室' },
   // 11-26：第一次进后室时教推棺盖；推开一边以后教翻进去
   { id: 'lid', where: 'world', after: ['book'], need: 'rear', done: 'lid', t: '棺盖能推开：走到棺材长边旁边，对着棺盖按 E 推。盖子很重，要推好几下', touch: '棺盖能推开：走到棺材长边旁边，对着棺盖点「查看/推」。盖子很重，要推好几下' },
   { id: 'lidIn', where: 'world', after: ['lid'], need: 'lidOpen', done: 'lidIn', t: '棺盖推开了一边：走到推开的那一侧，贴着棺材，按住空格翻进去', touch: '棺盖推开了一边：走到推开的那一侧，贴着棺材，按住「翻越」翻进去' },
