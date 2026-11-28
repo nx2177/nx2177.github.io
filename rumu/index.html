@@ -893,7 +893,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF' && DEV) toggleWall();
   if (e.code === 'KeyN') openNotebook(undefined, 'key');
   if (e.code === 'KeyE') use();
-  if (e.code === 'Escape' && inspector.open) inspector.close();
+  if (e.code === 'Escape' && inspector.open) putDown();
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') climbHeld = false; });
 addEventListener('blur', () => { keys.clear(); climbHeld = false; });
@@ -1510,7 +1510,7 @@ const inspector = (() => {
   $('i-swap').onclick = () => openPicker();
   $('i-take').onclick = () => api.takeAway();
   $('i-flip').onclick = () => api.flip();
-  $('i-close').onclick = () => api.close();
+  $('i-close').onclick = () => putDown();
 
   /* operations inside a comparison (design §一.3 有操作的对照) */
   function closeOp() { if (opRun) { T.track('dragx', { op: opRun.op, ok: false, n: opRun.n, bad: opRun.bad, s: Math.round((performance.now() - opRun.t0) / 100) / 10, closed: true }); opRun = null; } if (!opOpen) return; opOpen = false; opHow = ''; $('opstage').hidden = true; $('opstage').replaceChildren(); $('slots').hidden = false; $('icard').hidden = false; }
@@ -1709,12 +1709,23 @@ function lookedAt(it) {
   if (!state.seen.includes(it.id)) { state.seen.push(it.id); notebook.invalidate(); }
   // 2.1: the first of the toilet things in the coffin, while nobody has worked out whether he was a man or a woman
   if (S.TOILETRY.includes(it.id) && !has('female') && !has('male') && state.stage === 'explore') { lines.push(S.FEMALE_GUESS); addDed('female', [], 'guess'); }
-  const tk = S.THOUGHT_SHARE[it.id] || it.id;
-  if (S.THOUGHTS[tk] && !state.thoughtSeen.includes(tk)) { state.thoughtSeen.push(tk); lines.push(S.THOUGHTS[tk]); }
-  for (const s of S.SEEP) if ((s.id === it.id || s.id === kindOf(it.id)) && state.memories.includes(s.after) && !state.seepSeen.includes(s.after + s.id)) { state.seepSeen.push(s.after + s.id); lines.push({ mem: s.mem, t: s.t }); }
+  const tk = S.THOUGHT_SHARE[it.id] || it.id; let tkNow = null; const seepNow = [];
+  if (S.THOUGHTS[tk] && !state.thoughtSeen.includes(tk)) { state.thoughtSeen.push(tk); tkNow = tk; lines.push(S.THOUGHTS[tk]); }
+  for (const s of S.SEEP) if ((s.id === it.id || s.id === kindOf(it.id)) && state.memories.includes(s.after) && !state.seepSeen.includes(s.after + s.id)) { state.seepSeen.push(s.after + s.id); seepNow.push(s.after + s.id); lines.push({ mem: s.mem, t: s.t }); }
   save();
-  if (lines.length) say(lines);
+  if (lines.length) { const lp = lookPending = { tk: tkNow, seep: seepNow }; say(lines).then(() => { if (lookPending === lp) lookPending = null; }); }
   runAuto();
+}
+// 11-28: putting a thing down puts its thoughts away too. A first-look line the player hadn't clicked through yet
+// comes back the next time the thing is taken up (those lines are often the hint for how to look at it).
+let lookPending = null;
+function putDown() {
+  if (!inspector.open) return;
+  inspector.close();
+  if (!sayNext && $('say').hidden) { lookPending = null; return; }
+  if (pendingFx.length || flushing) return;   // a conclusion is being written down: let it play out
+  if (lookPending) { const lp = lookPending; lookPending = null; if (lp.tk) state.thoughtSeen = state.thoughtSeen.filter(x => x !== lp.tk); state.seepSeen = state.seepSeen.filter(x => !lp.seep.includes(x)); save(); }
+  sayStop();
 }
 // the crusted coin wiped clean (it stays clean in the save)
 function rubbed(it) {
@@ -2436,7 +2447,7 @@ function updateHint() {
 const within = (o, d) => o && o.visible && Math.hypot(o.position.x - P.feet.x, o.position.z - P.feet.z) < d;
 const lookCount = {};   // how many times each thing has been taken up this visit
 function use() {
-  if (inspector.open) { inspector.close(); return; }
+  if (inspector.open) { putDown(); return; }
   // the first two things are forgiving: no need to aim at them
   if (!state.torch && within(floorTorch, 1.6)) { pickTorch(); return; }
   if (state.torch && !state.book && within(floorBook, 1.6) && !(lookTarget?.type === 'interact' && lookTarget.it.label !== tr('塌下来的砖土'))) { pickBook(); return; }
