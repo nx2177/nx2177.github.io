@@ -164,8 +164,6 @@ article.post-body img{max-width:100%;border-radius:4px;margin:10px 0}
 footer.site-footer{margin:56px 0 40px;padding-top:22px;border-top:3px double var(--border);text-align:center;color:var(--muted);font-size:14px}
 html[data-lang="zh"] .t-en{display:none!important}
 html[data-lang="en"] .t-zh,html:not([data-lang]) .t-zh{display:none!important}
-html[data-lang="zh"] .reading-year .book > p{display:none}
-html[data-lang="zh"] details.zh-original > summary{display:none}
 footer.site-footer a{color:var(--accent)}
 
 @media(max-width:640px){
@@ -261,3 +259,4 @@ footer.site-footer a{color:var(--accent)}
   .exhibit-label,.hang.flip .exhibit-label{order:2;margin:14px 0 0;max-width:100%;justify-self:start}
   .room-wall-text h1{font-size:30px}
 }
+.year-shelf .zh-book{font-style:normal}
