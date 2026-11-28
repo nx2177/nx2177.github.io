@@ -1,5 +1,8 @@
 // 英文版：中文原句 → 英文。由 i18n 的翻译表生成；改英文直接改这里就行（键必须和中文原句一字不差）。
 export const EN = {
+"你在一座千年古墓里醒来。": "You wake up in a tomb a thousand years old.",
+"身边只有一支手电、一本笔记。": "All you have is a flashlight and a notebook.",
+"墓主人是谁？你又是谁？": "Whose tomb is this? And who are you?",
 "反馈": "Feedback",
 "提交": "Send",
 "取消": "Cancel",

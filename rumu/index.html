@@ -88,6 +88,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outl
 .sheet .go { align-self: flex-start; font: 600 15px var(--font-body); padding: 12px 22px; background: var(--lamp); color: #1a1209; border: 0; }
 .sheet .go:disabled { opacity: .5; cursor: wait; }
 .fine { font-size: 12px; color: var(--dust); }
+.sheet .intro p { font: 21px/1.9 var(--font-kai); color: var(--bone); margin: 0; letter-spacing: .04em; }
+.sheet .intro { margin: 4px 0 6px; }
 .sheet .privacy { font-size: 10px; line-height: 1.4; color: var(--dust); opacity: .45; margin-top: -10px; }
 .fb { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(8, 7, 6, .62); padding: 16px; }
 .fb-box { width: min(460px, 100%); background: var(--soot); border: 1px solid var(--line); padding: 22px; display: flex; flex-direction: column; gap: 10px; }
@@ -330,9 +332,8 @@ canvas.memorytone { filter: sepia(.38) saturate(1.3) contrast(1.04); }
     <div>
       <h1>入<span>墓</span></h1>
     </div>
-    <p>一座刚被挖掘机碰破的砖室墓里，你在黑暗中醒来。</p>
-    <p>不用懂历史。墓里的每一件东西、捡到的笔记，就是你需要的全部线索。矮的地方要自己蹲下或趴下才过得去；看东西要凑得很近，小东西得趴到跟前，棺里的东西要翻进棺里才看得清。</p>
-    <dl class="ctl">
+    <div class="intro"><p>你在一座千年古墓里醒来。</p><p>身边只有一支手电、一本笔记。</p><p>墓主人是谁？你又是谁？</p></div>
+    <dl class="ctl" id="ctl" hidden>
       <dt>WASD / 方向键</dt><dd>移动，Shift 快走</dd>
       <dt>鼠标</dt><dd>环顾（点画面锁定鼠标，Esc 释放）</dd>
       <dt>C</dt><dd>蹲下 / 起身</dd>
@@ -876,7 +877,7 @@ document.getElementById('b-book').onclick = () => openNotebook();
 document.getElementById('t-book').onclick = () => openNotebook();
 document.getElementById('b-lamp').onclick = toggleLamp;
 document.getElementById('b-wall').onclick = toggleWall;
-document.getElementById('b-help').onclick = () => { document.getElementById('go').textContent = tr('继续探索'); document.getElementById('restart').hidden = false; document.getElementById('start').hidden = false; if (document.pointerLockElement) document.exitPointerLock(); };
+document.getElementById('b-help').onclick = () => { document.getElementById('ctl').hidden = false; document.getElementById('go').textContent = tr('继续探索'); document.getElementById('restart').hidden = false; document.getElementById('start').hidden = false; if (document.pointerLockElement) document.exitPointerLock(); };
 // feedback (design: 公开发布 · 反馈键): a box, an optional name or contact, and where the player is (they don't see that part)
 function progressNote() {
   const lines = { name: '①', male: '②', noble: '③', era: '④', gift: '⑤', leiHand: '⑥', apart: '⑦' };
