@@ -199,7 +199,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outl
 .taskhint { position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 26; pointer-events: none;
   font: 600 14px var(--font-body); color: #1a1209; background: var(--lamp); padding: 8px 16px; box-shadow: 0 4px 18px rgba(0,0,0,.6); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .65; } }
-.tut { position: fixed; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom, 0px));   /* above the controls panel at the bottom left */ transform: translateX(-50%); z-index: 26; pointer-events: none; max-width: min(820px, 92vw);   /* 11-28: always at the bottom, as big as the thoughts */
+.tut { position: fixed; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom, 0px));   /* above the controls panel at the bottom left */ transform: translateX(-50%); z-index: 26; cursor: pointer; max-width: min(820px, 92vw);   /* 11-28: always at the bottom, as big as the thoughts */
   font: 500 18px/1.6 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", var(--font-body); color: #f3e7cf; background: rgba(20,14,8,.86); border: 2px solid rgba(232,170,90,.8); padding: 9px 18px; box-shadow: 0 6px 22px rgba(0,0,0,.55); animation: tutin .35s ease-out; }
 .tut b { color: #1a1209; background: var(--lamp); font-weight: 700; font-size: 14px; padding: 1px 7px; margin-right: 10px; vertical-align: 1px; }
 .tut.nbtip { z-index: 37; }
@@ -1158,7 +1158,17 @@ let opHow = '';   // the instruction of the operation on screen
 // 11-28: the thought box sits above the 操作 box whenever both are on screen
 function fitSay() { const el = $id('tut'); const r = el && !el.hidden ? el.getBoundingClientRect() : null;
   document.documentElement.style.setProperty('--sayB', r && r.height ? Math.max(96, Math.round(innerHeight - r.top + 12)) + 'px' : '96px'); }
+if ($id('tut')) { for (const ev of ['pointerdown', 'mousedown']) $id('tut').addEventListener(ev, e => e.stopPropagation()); $id('tut').addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); closeTut(); }); }
 if ($id('tut')) { new MutationObserver(() => requestAnimationFrame(fitSay)).observe($id('tut'), { attributes: true, childList: true, subtree: true, characterData: true }); addEventListener('resize', fitSay); }
+// 11-29: an 操作 line can be clicked away, like a thought. A tutorial step or a how-to-look tip closed this way counts as done
+// and doesn't come back; the other lines (how to do the operation on screen, the guided steps) stay away until the page is reloaded.
+const tutClosed = new Set();
+function closeTut() {
+  const el = $('tut'), id = tutShown; el.hidden = true; if (!id) return;
+  if (S.TUTORIAL.some(x => x.id === id) || (id.startsWith('op-') && TIP_DONE[id.slice(3)])) { if (!state.tut.includes(id)) { state.tut.push(id); save(); } }
+  else tutClosed.add(id);
+  tutLog(id, 'close'); document.getElementById('i-side')?.classList.remove('hl-on');
+}
 function renderTut() {
   const el = $('tut'); if (!el) return;
   if (notebook?.isOpen && el.classList.contains('nbtip')) return;   // the notebook's own guide line stays while it is open
@@ -1167,6 +1177,7 @@ function renderTut() {
   const rubTip = where === 'insp' && !picking && !!inspector?.crusted;   // needed to read the coin: shown even with the tutorial off
   const opOn = !!opHow && !$('opstage').hidden;
   if (opOn && started && !cine) { const x = { id: 'op-how-' + opHow, t: opHow };
+    if (tutClosed.has(x.id)) { el.hidden = true; return; }
     if (tutShown !== x.id) { tutShown = x.id; tutSince = performance.now(); $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = x.t; el.classList.remove('nbtip'); tutLog('op-how-' + (opRun?.op || ''), 'show', x.t); }
     el.classList.add('insp'); el.hidden = false; return; }
   const blocked = (!state.tutOn && !rubTip) || !started || cine || notebook?.isOpen || mode !== 'fp' || !$('memory').hidden || !$('opstage').hidden
@@ -1178,6 +1189,7 @@ function renderTut() {
   if (picking && figNote && state.tutOn && !cine) x = { id: 'fig-note', t: S.FIG_GUIDE.pickNote };
   document.getElementById('i-side')?.classList.toggle('hl-on', x?.hlEl === 'i-side');
   if (x && x.wait && tutShown === x.id && performance.now() - tutSince > x.wait * 1000) { state.tut.push(x.id); tutLog(x.id, 'done'); save(); return renderTut(); }
+  if (x && tutClosed.has(x.id)) x = null;
   if (!x) { el.hidden = true; tutShown = null; return; }
   if (tutShown !== x.id) { tutShown = x.id; tutSince = performance.now(); $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = matchMedia('(pointer: coarse)').matches && x.touch ? x.touch : x.t; if (x.hl) highlight(x.hl); tutLog(x.id, 'show', x.t); el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
   el.classList.toggle('insp', where === 'insp'); el.hidden = false;
