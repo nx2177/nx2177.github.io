@@ -1,5 +1,7 @@
 // 英文版：中文原句 → 英文。由 i18n 的翻译表生成；改英文直接改这里就行（键必须和中文原句一字不差）。
 export const EN = {
+"密码不对": "Wrong password",
+"内测密码": "Beta password",
 "出口塌了，只能等天亮，队里会来人。在那之前，先把能看的看一看——登记表还空着一半。": "The way out has caved in. I'll have to wait for daylight; the team will come. Until then, look at whatever there is to look at \u2014 the register is still half empty.",
 
 "导出记录": "Export log",
