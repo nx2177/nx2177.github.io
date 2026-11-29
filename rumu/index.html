@@ -2838,7 +2838,18 @@ function torchByCoffin(now) {
   lamp.intensity = LAMP_I * coffinNear.k;
 }
 const _cv = new THREE.Vector3();
+// 11-29: the hand with the torch never goes through a wall: in tight places (inside the coffin) it is pulled in toward the eye.
+// Without this the lamp slipped behind the coffin board as the head moved, and the light kept cutting out.
+const LAMP_HAND = new THREE.Vector3(0.14, -0.16, -0.04), _eye = new THREE.Vector3(), _hand = new THREE.Vector3(), _hd = new THREE.Vector3();
+function keepHandInside() {
+  if (!bvh || mode !== 'fp') { lamp.position.copy(LAMP_HAND); lampSpill.position.copy(LAMP_HAND); return; }
+  camera.updateMatrixWorld(); camera.getWorldPosition(_eye); _hand.copy(LAMP_HAND).applyMatrix4(camera.matrixWorld);
+  const len = _hd.subVectors(_hand, _eye).length(); _hd.divideScalar(len);
+  const h = castFirst(_eye, _hd, len + 0.03), k = h ? Math.max(0, (h.distance - 0.03) / len) : 1;
+  lamp.position.copy(LAMP_HAND).multiplyScalar(k); lampSpill.position.copy(lamp.position);
+}
 function drawFrame() {
+  keepHandInside();
   torchByCoffin(performance.now() / 1000);
   lampSpill.intensity = lamp.intensity * SPILL; lampSpill.visible = lamp.visible;
   for (const m of puddleMats) m.envMapIntensity = lamp.visible ? 0.6 : 0;
