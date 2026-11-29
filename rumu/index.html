@@ -414,6 +414,7 @@ import { memoryPicture } from './memories.js';
 import TYPOLOGY, { GRID } from './typology.js';
 import { buildBricks, mudMaterial } from './bricks.js';
 import { createBeam } from './beam.js';
+import { skeleton as makeSkeleton, pile as makePile } from './remains.js';
 import OPENINGS from './openings.js';
 document.documentElement.style.setProperty('--font-kai', BRUSH);
 // language: the button in the top right switches and reloads (the save is kept; it doesn't depend on the language)
@@ -2356,6 +2357,7 @@ function buildProps() {
     addInteract(w, { label: tr('排水沟积水'), reach: 1.9, verb: () => state.stage !== 'revealed' ? tr('看水面') : carry.card && !carry.washed ? tr('把名刺浸进水里') : carry.ladle && !carry.water ? tr('舀水') : '', use: useWater });
   }
   addPuddles();
+  remains.skel = makeSkeleton(roofPlane); remains.pile = makePile(roofPlane); scene.add(remains.skel, remains.pile);
   // 小肖, at dawn (fiction)
   xiao = new THREE.Group(); xiao.visible = false;   // 11-26: a person, not a capsule: legs, hips, torso, arms, neck, head, helmet. Faces +x, about 1.3 tall
   const M = (c, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
@@ -2821,8 +2823,10 @@ function frame() {
 // 11-29: the frame goes through the beam pass while a torch is on (its light shows in the dusty air), straight to the screen otherwise
 const beam = SOFT_GL ? null : createBeam(renderer, scene, camera, { msaa: true });
 // 11-29: near the coffin the torch weakens a little, and now and then it stutters; away from it, it is itself again (only before the reveal)
-const coffinNear = { box: null, until: 0, next: 0, k: 1 };
+const coffinNear = { box: null, until: 0, next: 0, k: 1, from: 0, flip: 0, bright: true, seq: null };
+const remains = { skel: null, pile: null };   // remains.js: the skeleton seen only in a stutter of the torch; after the reveal, what is really left
 function torchByCoffin(now) {
+  if (remains.skel) remains.skel.visible = false;
   if (state.stage !== 'explore' || !lamp.visible) return;
   if (!coffinNear.box) { const b = tombMeshes.find(m => m.userData.name === 'Coffin_Body'); if (!b) return; coffinNear.box = new THREE.Box3().setFromObject(b); }
   const d = coffinNear.box.distanceToPoint(camera.getWorldPosition(_cv)), near = 1 - THREE.MathUtils.smoothstep(d, 0.5, 1.7);
@@ -2830,11 +2834,19 @@ function torchByCoffin(now) {
   // when it stutters is random: the gap between two stutters is drawn from a normal distribution, mean 3 min, sd 1 min (kept within 40 s – 6 min)
   const gap = () => { const g = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()); return Math.min(360, Math.max(40, 180 + 60 * g)); };
   if (!coffinNear.next) coffinNear.next = now + gap();
+  // the first time he climbs in, it always happens once, a second after, and long enough to see: out, back on (someone lies there), out, on
+  if (!state.sawBones && inCoffin()) { state.sawBones = true; save(); const t = now + 1.2; coffinNear.seq = [[t, false], [t + 0.12, true], [t + 0.5, false], [t + 0.66, true], [t + 0.78, false], [t + 0.86, true]]; coffinNear.from = t; coffinNear.until = t + 0.9; coffinNear.next = coffinNear.until + gap(); }
   if (near > 0.25) {
-    if (now > coffinNear.next && now > coffinNear.until) { coffinNear.until = now + 0.18 + Math.random() * 0.5; coffinNear.next = coffinNear.until + gap(); }
-    if (now < coffinNear.until) k *= Math.random() < 0.45 ? 0.08 + Math.random() * 0.25 : 0.6 + Math.random() * 0.4;
+    if (now > coffinNear.next && now > coffinNear.until) { coffinNear.from = now; coffinNear.until = now + 0.25 + Math.random() * 0.5; coffinNear.next = coffinNear.until + gap(); coffinNear.flip = 0; coffinNear.seq = null; }
+    if (now >= coffinNear.from && now < coffinNear.until) {
+      // each on/off lasts 50–130 ms, so the eye has time to catch what is there
+      if (coffinNear.seq) { for (const [t, b] of coffinNear.seq) if (now >= t) coffinNear.bright = b; }
+      else if (now > coffinNear.flip) { coffinNear.bright = Math.random() >= 0.45; coffinNear.flip = now + 0.05 + Math.random() * 0.08; }
+      k *= coffinNear.bright ? 0.75 + Math.random() * 0.25 : 0.06 + Math.random() * 0.12;
+      if (remains.skel) remains.skel.visible = coffinNear.bright;   // in the light that comes back for a moment, someone lies there
+    }
   }
-  coffinNear.k += (k - coffinNear.k) * (now < coffinNear.until ? 1 : 0.08);   // stutters are sudden, the dimming slow
+  coffinNear.k += (k - coffinNear.k) * (now < coffinNear.until && now >= coffinNear.from ? 1 : 0.08);   // stutters are sudden, the dimming slow
   lamp.intensity = LAMP_I * coffinNear.k;
 }
 const _cv = new THREE.Vector3();
@@ -2849,6 +2861,7 @@ function keepHandInside() {
   lamp.position.copy(LAMP_HAND).multiplyScalar(k); lampSpill.position.copy(lamp.position);
 }
 function drawFrame() {
+  if (remains.pile) remains.pile.visible = state.stage === 'revealed' || state.stage === 'dawn';
   keepHandInside();
   torchByCoffin(performance.now() / 1000);
   lampSpill.intensity = lamp.intensity * SPILL; lampSpill.visible = lamp.visible;
@@ -2952,7 +2965,7 @@ restartBtn.onclick = () => {
   if (!restartArmed) { restartArmed = true; restartBtn.textContent = tr('确定？进度会清空'); setTimeout(() => { restartArmed = false; restartBtn.textContent = tr('重新开始'); }, 4000); return; }
   T.track('restart'); T.setWhy('restart'); state = { ...fresh(), cleared: state.cleared }; save(); location.reload();
 };
-if (DEV) window.__game = { lid, pushLid,  get state() { return state; }, notebook, P, inspector, use, artifacts: () => artifacts, finale, reveal, dawn, carry,
+if (DEV) window.__game = { torchByCoffin, coffinNear, remains, lid, pushLid,  get state() { return state; }, notebook, P, inspector, use, artifacts: () => artifacts, finale, reveal, dawn, carry,
   runCompare, succeed, clueFound, lookedAt, pickPage, applyResults, runAuto, cond, showMemory, stuck, memoryPicture, keysOf, COFFIN, coffinRoot,
   pickTorch, pickBook, pickPage, pushRubble, useWater, useInkstone, openComposer, rootOf, itemOf, camera, renderer, scene, headroom, castFirst, get cine() { return cine; },
   look: () => lookTarget, setStage: s => { state.stage = s; applyLighting(); }, S };
