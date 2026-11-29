@@ -78,6 +78,15 @@ html[lang="en"] .rrow { grid-template-columns: 104px 1fr; } html[lang="en"] .rro
 .page .note { font: 19px var(--font-pen); color: #2a3f8a; }
 .page .scrawl { font: 23px var(--font-pen); color: #23306e; }
 .page .scrawl.small { font-size: 18px; color: #4a5590; }
+/* 11-29: the last lines of 小肖's last page, written in fright: bigger, pressed hard, sliding off the line; the last word half written, its stroke running off the paper */
+.scrawl.shake1 { transform: rotate(-1deg); transform-origin: left center; }
+.scrawl.shake2 { margin-top: 4px; font-size: 26px; color: #1b2558; transform: rotate(-2.4deg) translateX(8px); transform-origin: left center; letter-spacing: 2px; }
+.scrawl.shake3 { margin-top: 8px; font-size: 31px; color: #131a48; transform: rotate(-4.2deg) translateX(18px); transform-origin: left center; letter-spacing: 5px; white-space: nowrap; }
+.scrawl .jc { display: inline-block; }
+.halfwo { position: relative; display: inline-block; }
+.halfwo .g { display: inline-block; clip-path: inset(0 50% 0 0); }
+.halfwo::after { content: ''; position: absolute; left: 46%; top: 44%; width: 1400px; height: 120px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1400' height='120'%3E%3Cpath d='M0 4 C 40 6, 90 14, 160 26 S 420 64, 1400 112' fill='none' stroke='%23131a48' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat; }
 .page .slip { font: 600 17px var(--font-display); letter-spacing: .08em; color: #1d1813; line-height: 1.6; padding: 2px 0 4px 1em; }
 .page .item { padding: 0 4px; }
 .page .letter { font: 20px/1.75 var(--font-brush); color: #120e0a; white-space: pre-wrap; }
@@ -261,6 +270,18 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
     return h('div', { class: 'datemud' }, mudSvg(W, H, smooth(pts), drops));
   }
 
+  // a shaking hand: every character a little off its neighbours (the same every time the page is drawn)
+  function jitter(el) {
+    let k = 0;
+    const walk = n => { for (const c of [...n.childNodes]) {
+      if (c.nodeType === 3) { const f = document.createDocumentFragment();
+        for (const ch of c.textContent) { if (ch === ' ') { f.appendChild(document.createTextNode(' ')); continue; } k++; const r = Math.sin(k * 12.9898) * 43758.5453, u = r - Math.floor(r), w = Math.sin(k * 78.233) * 9631.3, v = w - Math.floor(w);
+          f.appendChild(h('span', { class: 'jc', style: `transform: translateY(${((u - .5) * 6).toFixed(1)}px) rotate(${((v - .5) * 14).toFixed(1)}deg)` }, ch)); }
+        c.replaceWith(f); }
+      else if (!c.classList?.contains('halfwo')) walk(c); } };
+    walk(el);
+  }
+
   /* ---------- sections, as lists of blocks ---------- */
   // A block is a function that builds a fresh element (the same block is built again for the page you turn and the one under it).
   // head(cont) builds the top of every page of a section; cont is true on the pages after the first.
@@ -333,7 +354,7 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
     for (const b of p.blocks) {
       if (b.item) blocks.push(() => thing(h('div', { class: 'item', html: b.html }), 'n:' + b.item, b.name + tr('：放在旁边看')));
       else if (b.figure) blocks.push(() => { const f = h('div', { class: 'figure', html: trSvg(TYPOLOGY) }); return thing(f, 'n:' + p.id, tr('器形图：放在旁边看')); });
-      else blocks.push(() => h('div', { html: b.p }));
+      else blocks.push(() => { const el = h('div', { html: b.p }); el.querySelectorAll('.jit').forEach(jitter); return el; });
     }
     if (p.last && state.letter) LETTER.forEach(t => blocks.push(() => h('div', { class: 'letter' }, t)));
     const whole = !p.blocks.some(b => b.item || b.figure);   // a page with no separate entries is compared as a whole

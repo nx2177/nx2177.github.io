@@ -19,6 +19,7 @@ export const WAKE_LINES = ['……这是哪里？', '咦，地上好像有个手
 export const TORCH_LINES = ['一支手电，还亮着。'];
 export const NOTEBOOK_LINES = [
   '我是……下来看情况的那个人？小肖？',
+  '最后几行，歪得不成样子。棺边上……站着一个人？',
   '出口塌了，只能等天亮，队里会来人。在那之前，先把能看的看一看——登记表还空着一半。',   // 11-28：两句并成一句，少点一次继续
 ];
 export const RUBBLE_LINES = ['砖和土把来时的路堵死了，推不动，也挖不开。', '等天亮吧。'];
@@ -98,7 +99,13 @@ export const PAGES = [
   { id: 'pLast', title: '3 月 5 日', where: 'book', last: true, diary: true, blocks: [
     { p: '<p class="scrawl">工地来电话，挖掘机碰到一座砖室墓，前面挖破了。我先下去看一眼，天亮队里再来人。</p>' },
     { p: '<p class="scrawl">要是座大墓，报告上第一个名字，总该是我了吧。</p>' },
-    { p: '<p class="scrawl small">登记表先带上，能填的先填。</p>' }] },
+    { p: '<p class="scrawl small">登记表先带上，能填的先填。</p>' },
+    // 11-29：下到墓里以后，就着手电写的。前面是平常的记录，最后几行越写越乱，“我”字只写了一半，一笔拖出了纸边。
+    { p: '<p class="scrawl">从甬道口的破口钻进来了。甬道里有漆器，红漆还很鲜，像刚上的。</p>' },
+    { p: '<p class="scrawl">前室几件青瓷，罐子、壶，都是完整的。后室有一具漆棺，盖子合着，我没进去。</p>' },
+    { p: '<p class="scrawl shake1 jit">手电照过去，棺边上，</p>' },
+    { p: '<p class="scrawl shake2 jit">好像站着一个人，</p>' },
+    { p: '<p class="scrawl shake3 jit">他在看<span class="halfwo"><span class="g">我</span></span></p>' }] },
 ];
 export const PAGE_BY_ID = Object.fromEntries(PAGES.map(p => [p.id, p]));
 

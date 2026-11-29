@@ -512,13 +512,13 @@ const hemi = new THREE.HemisphereLight(0xcfc4b0, 0x2a241d, 0.32); scene.add(hemi
 // 11-29: a small LED hand torch, as such lights really are: neutral white (~5000 K), a bright round hotspot (~15° half angle)
 // inside a much dimmer, wide spill (~40°), falling off with distance; the beam itself shows in the dusty air (beam.js)
 // held in the right hand, a little below the eye: the beam comes in from the lower right, so its shaft shows in the air
-const LAMP_I = 1.6, LAMP_COL = 0xffe4cc, SPILL = 0.3, HAZE = 0.02;
-const lamp = new THREE.SpotLight(LAMP_COL, LAMP_I, 12, 0.3, 0.6, 1.5); lamp.position.set(0.14, -0.16, -0.04);
+const LAMP_I = 1.25, LAMP_COL = 0xffe4cc, SPILL = 0.18, HAZE = 0.02;   // 11-29: dimmer, a smaller pool of light; past ~3 m it is dark
+const lamp = new THREE.SpotLight(LAMP_COL, LAMP_I, 12, 0.26, 0.6, 1.8); lamp.position.set(0.14, -0.16, -0.04);
 camera.add(lamp); camera.add(lamp.target); lamp.target.position.set(0, 0, -1.3);
 lamp.castShadow = !SOFT_GL; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.bias = -0.0006; lamp.shadow.normalBias = 0.015; lamp.shadow.camera.near = 0.05; lamp.shadow.camera.far = 12;
-const lampSpill = new THREE.SpotLight(LAMP_COL, LAMP_I * SPILL, 10, 0.72, 0.85, 1.5); lampSpill.position.copy(lamp.position);
+const lampSpill = new THREE.SpotLight(LAMP_COL, LAMP_I * SPILL, 10, 0.6, 0.85, 1.8); lampSpill.position.copy(lamp.position);
 camera.add(lampSpill); camera.add(lampSpill.target); lampSpill.target.position.copy(lamp.target.position);
-const fill = new THREE.PointLight(0xd8946a, 0.16, 2.6, 2); camera.add(fill);   // stand-in for torchlight bouncing off the red bricks
+const fill = new THREE.PointLight(0xd8946a, 0.1, 2.2, 2); camera.add(fill);   // stand-in for torchlight bouncing off the red bricks
 const sun = new THREE.DirectionalLight(0xfff1dc, 0); sun.position.set(-3, 8, 5); scene.add(sun);
 // first person: the sealed tomb is completely dark; only the torch lights it. After the reveal the ghost sees without light,
 // in a dim warm old tone (story rule 4). Third person has site lighting.
@@ -529,7 +529,7 @@ function applyLighting() {
   hemi.intensity = tp ? 1.2 : memoryTone ? 0.85 : 0; sun.intensity = tp ? 1.4 : 0; scene.fog.far = tp ? 60 : 30;
   scene.background.setHex(tp ? 0x1a1714 : 0x000000);
   lamp.visible = lampSpill.visible = fill.visible = !tp && lampLit();
-  renderer.toneMappingExposure = memoryTone && !tp ? 1.15 : !tp && lampLit() ? 1.3 : 1.0;   // 11-29: eyes used to the dark: the spill is readable, the hotspot still bright
+  renderer.toneMappingExposure = memoryTone && !tp ? 1.15 : !tp && lampLit() ? 1.15 : 1.0;   // 11-29: eyes used to the dark: the spill is readable, the hotspot still bright
   canvas.classList.toggle('memorytone', memoryTone && !tp);
   document.getElementById('b-lamp').hidden = !state.torch || state.stage !== 'explore';
 }
@@ -2463,7 +2463,7 @@ function pickBook() {
   state.book = true; for (const p of S.PAGES) if (p.where === 'book') notebook.addPage(p.id); save(); sfx('paper');
   floorBook.visible = false; $('b-book').hidden = false; updateHint();
   // 11-28: opens on the register, and the thoughts come at once, over the open book (not after it is closed)
-  bookLinesPending = true; notebook.open('reg', 'pickup');
+  bookLinesPending = true; notebook.open('pLast', 'pickup');   // 11-29: the book opens on 小肖's last page (it ends in fright)
   say(S.NOTEBOOK_LINES).then(() => { bookLinesPending = false; const tp = document.querySelector('.nb-bar .tip'); if (tp) tp.style.visibility = ''; state.tutOn = true; tutOrigin = P.feet.clone(); save(); });
   T.track('book');
 }
@@ -2588,7 +2588,8 @@ function openLetter() {
   const el = $('composer'), full = S.LETTER.join('\n');
   let n = 0, timer = null;
   el.innerHTML = `<div class="wrap letterwrap"><div class="xpage">
-      <p class="scrawl">${tr('我先下去看一眼，天亮队里再来人。')}</p><p class="scrawl">${tr('要是座大墓，报告上第一个名字，总该是我了吧。')}</p>
+      <p class="scrawl">${tr('要是座大墓，报告上第一个名字，总该是我了吧。')}</p>
+      ${S.PAGE_BY_ID.pLast.blocks.slice(-3).map(b => tr(b.p)).join('')}
       <div class="ink" id="lt-ink"></div></div>
     <div class="side"><h3>${tr('给他写几句话')}</h3><p>${tr('小肖的笔记，最后一页。')}</p>
       <div class="row"><button class="act" id="lt-hold">${tr('按住，写')}</button><button class="ghost" id="lt-close">${tr('合上')}</button></div></div></div>`;
@@ -2807,7 +2808,23 @@ function frame() {
 }
 // 11-29: the frame goes through the beam pass while a torch is on (its light shows in the dusty air), straight to the screen otherwise
 const beam = SOFT_GL ? null : createBeam(renderer, scene, camera, { msaa: true });
+// 11-29: near the coffin the torch weakens a little, and now and then it stutters; away from it, it is itself again (only before the reveal)
+const coffinNear = { box: null, until: 0, next: 0, k: 1 };
+function torchByCoffin(now) {
+  if (state.stage !== 'explore' || !lamp.visible) return;
+  if (!coffinNear.box) { const b = tombMeshes.find(m => m.userData.name === 'Coffin_Body'); if (!b) return; coffinNear.box = new THREE.Box3().setFromObject(b); }
+  const d = coffinNear.box.distanceToPoint(camera.getWorldPosition(_cv)), near = 1 - THREE.MathUtils.smoothstep(d, 0.5, 1.7);
+  let k = 1 - 0.32 * near;
+  if (near > 0.25) {
+    if (now > coffinNear.next && now > coffinNear.until) { coffinNear.until = now + 0.18 + Math.random() * 0.5; coffinNear.next = coffinNear.until + (9 - 5 * near) * (0.6 + Math.random() * 0.8); }
+    if (now < coffinNear.until) k *= Math.random() < 0.45 ? 0.08 + Math.random() * 0.25 : 0.6 + Math.random() * 0.4;
+  } else coffinNear.next = Math.max(coffinNear.next, now + 2);
+  coffinNear.k += (k - coffinNear.k) * (now < coffinNear.until ? 1 : 0.08);   // stutters are sudden, the dimming slow
+  lamp.intensity = LAMP_I * coffinNear.k;
+}
+const _cv = new THREE.Vector3();
 function drawFrame() {
+  torchByCoffin(performance.now() / 1000);
   lampSpill.intensity = lamp.intensity * SPILL; lampSpill.visible = lamp.visible;
   for (const m of puddleMats) m.envMapIntensity = lamp.visible ? 0.6 : 0;
   if (!beam) { renderer.render(scene, camera); return; }
