@@ -691,7 +691,7 @@ async function loadModel() {
 const roofPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);
 const tombMeshes = []; let wallMesh = null, colliderMesh = null, bvh = null;
 const MUD_ZONES = new Set([...Object.keys(OPENINGS), 'Yongdao_Gate_Outer', 'Houshi_RearWall_Back']);
-const mudMat = mudMaterial(roofPlane), hiddenMat = new THREE.MeshBasicMaterial({ visible: false }), floorBeds = []; let bricks = null;
+const floorMud = mudMaterial(roofPlane), hiddenMat = new THREE.MeshBasicMaterial({ visible: false }), floorBeds = []; let bricks = null;
 function buildCollider() {
   const geos = [];
   for (const m of [...tombMeshes, ground]) {
@@ -2828,7 +2828,7 @@ loadModel().then(gltf => {
     o.userData = { ...src.userData, name: src.name || o.name };
     const md = modeFor(o.userData);
     let mat;
-    if (o.userData.kind === 'masonry' && MUD_ZONES.has(o.userData.name)) mat = mudMat;           // 11-29: bedding under the real bricks (bricks.js)
+    if (o.userData.kind === 'masonry' && MUD_ZONES.has(o.userData.name)) mat = hiddenMat;      // 11-29: the bricks ARE the masonry (bricks.js); the survey stays only as the collider
     else if (o.userData.kind === 'floor' && o.userData.name !== 'Floor_Qianshi_Bed') { mat = hiddenMat; floorBeds.push(o); }   // collider only; a lowered copy is drawn
     else if (md >= 0) mat = tombMaterial(md);
     else { mat = o.material.clone(); mat.side = THREE.DoubleSide; mat.clippingPlanes = [roofPlane];
@@ -2841,10 +2841,10 @@ loadModel().then(gltf => {
   });
   scene.add(gltf.scene); gltf.scene.updateMatrixWorld(true); ground.updateMatrixWorld(true);
   for (const o of floorBeds) {   // the bedding of the floor bricks, 6 mm down: the bricks' tops are at the surveyed floor level
-    const c = new THREE.Mesh(o.geometry, mudMat); c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.position.y -= 0.006;
+    const c = new THREE.Mesh(o.geometry, floorMud); c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.position.y -= 0.006;
     c.receiveShadow = true; o.parent.add(c); o.castShadow = false;
   }
-  for (const m of tombMeshes) if (m.material !== hiddenMat) { m.castShadow = true; m.receiveShadow = true; }
+  for (const m of tombMeshes) { const vis = m.material !== hiddenMat; m.castShadow = vis; m.receiveShadow = vis; }
   gltf.scene.updateMatrixWorld(true);
   setupLid();
   buildCollider();
