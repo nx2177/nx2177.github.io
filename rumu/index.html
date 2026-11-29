@@ -2815,10 +2815,13 @@ function torchByCoffin(now) {
   if (!coffinNear.box) { const b = tombMeshes.find(m => m.userData.name === 'Coffin_Body'); if (!b) return; coffinNear.box = new THREE.Box3().setFromObject(b); }
   const d = coffinNear.box.distanceToPoint(camera.getWorldPosition(_cv)), near = 1 - THREE.MathUtils.smoothstep(d, 0.5, 1.7);
   let k = 1 - 0.32 * near;
+  // when it stutters is random: the gap between two stutters is drawn from a normal distribution, mean 3 min, sd 1 min (kept within 40 s – 6 min)
+  const gap = () => { const g = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()); return Math.min(360, Math.max(40, 180 + 60 * g)); };
+  if (!coffinNear.next) coffinNear.next = now + gap();
   if (near > 0.25) {
-    if (now > coffinNear.next && now > coffinNear.until) { coffinNear.until = now + 0.18 + Math.random() * 0.5; coffinNear.next = coffinNear.until + (9 - 5 * near) * (0.6 + Math.random() * 0.8); }
+    if (now > coffinNear.next && now > coffinNear.until) { coffinNear.until = now + 0.18 + Math.random() * 0.5; coffinNear.next = coffinNear.until + gap(); }
     if (now < coffinNear.until) k *= Math.random() < 0.45 ? 0.08 + Math.random() * 0.25 : 0.6 + Math.random() * 0.4;
-  } else coffinNear.next = Math.max(coffinNear.next, now + 2);
+  }
   coffinNear.k += (k - coffinNear.k) * (now < coffinNear.until ? 1 : 0.08);   // stutters are sudden, the dimming slow
   lamp.intensity = LAMP_I * coffinNear.k;
 }
