@@ -412,6 +412,9 @@ import { createNotebook } from './notebook.js';
 import * as T from './telemetry.js';
 import { memoryPicture } from './memories.js';
 import TYPOLOGY, { GRID } from './typology.js';
+import { buildBricks, mudMaterial } from './bricks.js';
+import { createBeam } from './beam.js';
+import OPENINGS from './openings.js';
 document.documentElement.style.setProperty('--font-kai', BRUSH);
 // language: the button in the top right switches and reloads (the save is kept; it doesn't depend on the language)
 { const lb = document.getElementById('langbtn'); lb.textContent = isEN ? '中文' : 'English'; lb.onclick = () => { T.track('lang', { from: LANG, to: isEN ? 'zh' : 'en' }); T.setWhy('lang'); setLang(isEN ? 'zh' : 'en'); }; }
@@ -492,7 +495,8 @@ const canvas = document.getElementById('c');
 // and mouse-look came in lumps. Now: no multisampling on such machines, and the resolution follows the frame rate (adaptRes in frame()).
 const GL_NAME = (() => { try { const gl = document.createElement('canvas').getContext('webgl2'), e = gl?.getExtension('WEBGL_debug_renderer_info');
   const n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; gl?.getExtension('WEBGL_lose_context')?.loseContext(); return n || ''; } catch (err) { return ''; } })();
-const SOFT_GL = /swiftshader|llvmpipe|softpipe|lavapipe|basic render|software/i.test(GL_NAME);
+const HQ = new URLSearchParams(location.search).has('hq');   // ?hq: full quality whatever the machine (testing)
+const SOFT_GL = !HQ && /swiftshader|llvmpipe|softpipe|lavapipe|basic render|software/i.test(GL_NAME);
 const loadT0 = performance.now();
 T.openEvent({ lang: LANG, saved: !!(state.torch || state.book), cleared: !!state.cleared, softGL: SOFT_GL });
 const PR_MAX = Math.min(devicePixelRatio || 1, 2), PR_MIN = 0.35;   // starts at most 1.5, goes up to 2 on a fast machine with a sharp screen
@@ -501,13 +505,20 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: !SOFT_GL && (devic
 renderer.setPixelRatio(pixRatio); renderer.localClippingEnabled = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;   // keeps the torch hot-spot from blowing out
+renderer.shadowMap.enabled = !SOFT_GL; renderer.shadowMap.type = THREE.PCFShadowMap;   // 11-29: the torch throws shadows (bricks standing proud, the coffin, the pots)
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000); scene.fog = new THREE.Fog(0x000000, 9, 30);
 const camera = new THREE.PerspectiveCamera(70, 1, 0.03, 80); scene.add(camera);
 const hemi = new THREE.HemisphereLight(0xcfc4b0, 0x2a241d, 0.32); scene.add(hemi);
-const LAMP_I = 2.2;   // torch brightness
-const lamp = new THREE.SpotLight(0xffe2b8, LAMP_I, 10, Math.PI / 4.6, 0.6, 1.8); lamp.position.set(0.08, -0.08, 0);
-camera.add(lamp); camera.add(lamp.target); lamp.target.position.set(0, 0, -1);
-const fill = new THREE.PointLight(0xffc98a, 0.08, 2.0, 2); camera.add(fill);   // stand-in for torchlight bouncing off the bricks
+// 11-29: a small LED hand torch, as such lights really are: neutral white (~5000 K), a bright round hotspot (~15° half angle)
+// inside a much dimmer, wide spill (~40°), falling off with distance; the beam itself shows in the dusty air (beam.js)
+// held in the right hand, a little below the eye: the beam comes in from the lower right, so its shaft shows in the air
+const LAMP_I = 1.6, LAMP_COL = 0xffe4cc, SPILL = 0.3, HAZE = 0.02;
+const lamp = new THREE.SpotLight(LAMP_COL, LAMP_I, 12, 0.3, 0.6, 1.5); lamp.position.set(0.14, -0.16, -0.04);
+camera.add(lamp); camera.add(lamp.target); lamp.target.position.set(0, 0, -1.3);
+lamp.castShadow = !SOFT_GL; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.bias = -0.0006; lamp.shadow.normalBias = 0.015; lamp.shadow.camera.near = 0.05; lamp.shadow.camera.far = 12;
+const lampSpill = new THREE.SpotLight(LAMP_COL, LAMP_I * SPILL, 10, 0.72, 0.85, 1.5); lampSpill.position.copy(lamp.position);
+camera.add(lampSpill); camera.add(lampSpill.target); lampSpill.target.position.copy(lamp.target.position);
+const fill = new THREE.PointLight(0xd8946a, 0.16, 2.6, 2); camera.add(fill);   // stand-in for torchlight bouncing off the red bricks
 const sun = new THREE.DirectionalLight(0xfff1dc, 0); sun.position.set(-3, 8, 5); scene.add(sun);
 // first person: the sealed tomb is completely dark; only the torch lights it. After the reveal the ghost sees without light,
 // in a dim warm old tone (story rule 4). Third person has site lighting.
@@ -517,8 +528,8 @@ function applyLighting() {
   hemi.color.setHex(memoryTone && !tp ? 0xffd59a : 0xcfc4b0); hemi.groundColor.setHex(memoryTone && !tp ? 0x3a2414 : 0x2a241d);
   hemi.intensity = tp ? 1.2 : memoryTone ? 0.85 : 0; sun.intensity = tp ? 1.4 : 0; scene.fog.far = tp ? 60 : 30;
   scene.background.setHex(tp ? 0x1a1714 : 0x000000);
-  lamp.visible = fill.visible = !tp && lampLit();
-  renderer.toneMappingExposure = memoryTone && !tp ? 1.15 : 1.0;
+  lamp.visible = lampSpill.visible = fill.visible = !tp && lampLit();
+  renderer.toneMappingExposure = memoryTone && !tp ? 1.15 : !tp && lampLit() ? 1.3 : 1.0;   // 11-29: eyes used to the dark: the spill is readable, the hotspot still bright
   canvas.classList.toggle('memorytone', memoryTone && !tp);
   document.getElementById('b-lamp').hidden = !state.torch || state.stage !== 'explore';
 }
@@ -575,7 +586,7 @@ vec3 brickCol(vec2 id, vec3 P){
 }
 vec3 joints(vec3 c, float jd, vec2 id, float w){
   float j = 1.0 - smoothstep(0.0008, w, jd);
-  gH = (1.0 - j) * (0.6 + 0.4 * hash21(id + 3.1)); gR = mix(0.45, 0.9, j);
+  gH = (1.0 - j) * (0.6 + 0.4 * hash21(id + 3.1)); gR = 0.95;   // 11-29: fired clay is dull, never glazed
   c *= 0.9 + 0.2 * hash21(id + 5.7);                                     // each brick sits a little differently
   return mix(c, vec3(0.06, 0.04, 0.022), j * 0.8);
 }
@@ -600,7 +611,7 @@ vec3 shell(vec3 P, vec3 N){
   }
   float fy = P.x < 1.35 ? -0.30 : (P.x < 2.24 ? -0.06 : 0.0);
   float wet = 1.0 - smoothstep(fy + 0.04, fy + 0.5, P.y);             // dark water/silt line near the floor
-  c = mix(c, c * vec3(0.42, 0.36, 0.30), wet * 0.85); gR -= wet * 0.12;
+  c = mix(c, c * vec3(0.42, 0.36, 0.30), wet * 0.85);
   return c;
 }
 vec3 herring(vec3 P){
@@ -626,11 +637,14 @@ vec3 sanheng(vec3 P){                                                   // 三�
 vec3 wood(vec3 P, vec3 N){
   float v = abs(N.y) > 0.7 ? P.z : P.y; float lv = fract(v / 0.12), pl = floor(v / 0.12);
   float grain = fbm(vec2(P.x * 2.5, v * 55.0 + pl * 7.0));
-  vec3 lac = vec3(0.03, 0.01, 0.005) * (0.7 + 0.6 * grain);
-  float silt = smoothstep(0.30, 0.46, fbm(P.xz * 2.2 + vec2(P.y * 3.0)));   // yellow silt crust over black lacquer (DSC01143)
-  vec3 c = mix(lac, vec3(0.38, 0.25, 0.055) * (0.75 + 0.35 * grain), silt);
+  // 11-29: 1,600 years under water: the lacquer is dull and blotched, most of it under a crust of yellow silt (DSC01143), all matte
+  vec3 lac = vec3(0.032, 0.026, 0.02) * (0.7 + 0.6 * grain);
+  float silt = smoothstep(0.26, 0.44, fbm(P.xz * 2.2 + vec2(P.y * 3.0)));
+  vec3 c = mix(lac, vec3(0.31, 0.205, 0.10) * (0.7 + 0.4 * grain) * (0.8 + 0.3 * fbm(P.xz * 14.0 + P.yy * 9.0)), silt);
+  float mould = smoothstep(0.62, 0.78, fbm(P.xz * 5.0 + P.yy * 4.0 + 17.0));
+  c = mix(c, vec3(0.025, 0.022, 0.018), mould * 0.7);
   float j = 1.0 - smoothstep(0.0, 0.025, min(lv, 1.0 - lv)) * step(0.7, 1.0 - abs(N.y));
-  gH = 1.0 - j * 0.8; gR = mix(0.32, 0.72, silt); return c * (1.0 - j * 0.5);
+  gH = 1.0 - j * 0.8 + silt * 0.4 * fbm(P.xz * 40.0); gR = mix(0.86, 0.97, silt); return c * (1.0 - j * 0.5);
 }
 vec3 perturbN(vec3 pos, vec3 nrm, vec2 dH, float fd){
   vec3 sx = dFdx(pos), sy = dFdy(pos); vec3 r1 = cross(sy, nrm), r2 = cross(nrm, sx);
@@ -676,6 +690,8 @@ async function loadModel() {
 }
 const roofPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);
 const tombMeshes = []; let wallMesh = null, colliderMesh = null, bvh = null;
+const MUD_ZONES = new Set([...Object.keys(OPENINGS), 'Yongdao_Gate_Outer', 'Houshi_RearWall_Back']);
+const mudMat = mudMaterial(roofPlane), hiddenMat = new THREE.MeshBasicMaterial({ visible: false }), floorBeds = []; let bricks = null;
 function buildCollider() {
   const geos = [];
   for (const m of [...tombMeshes, ground]) {
@@ -2298,7 +2314,7 @@ function buildProps() {
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
     halo.scale.set(0.22, 0.22, 1); halo.position.set(-0.07, 0.01, 0); floorTorch.add(halo);
   }
-  floorLight = new THREE.SpotLight(0xffe2b8, 1.7, 6, Math.PI / 4.2, 0.6, 1.6); floorLight.position.set(0.8, -0.24, 0.1); floorLight.target.position.set(0.25, 0.25, -0.05);
+  floorLight = new THREE.SpotLight(LAMP_COL, 2.6, 8, 0.34, 0.6, 2); floorLight.position.set(0.8, -0.24, 0.1); floorLight.target.position.set(0.25, 0.25, -0.05);
   scene.add(floorLight, floorLight.target);
   addInteract(floorTorch, { label: tr('手电'), verb: tr('拾起'), use: pickTorch });
   // the notebook, with its loose pages scattered
@@ -2322,11 +2338,12 @@ function buildProps() {
     addInteract(m, { label: lp.wet ? tr('一张泡湿的纸') : tr('一张散页'), verb: tr('捡起'), use: () => pickPage(lp.id) });
   }
   // standing water in the two drains of the 前室 (report: 排水沟 0.14 wide, 0.05 deep)
-  const wm = new THREE.MeshStandardMaterial({ color: 0x2a2116, roughness: 0.06, metalness: 0.55, transparent: true, opacity: 0.62, clippingPlanes: [roofPlane] });
+  const wm = new THREE.MeshStandardMaterial({ color: 0x3d3122, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.86, depthWrite: false, clippingPlanes: [roofPlane] });
   for (const z of [0.76, -0.77]) {
     const w = new THREE.Mesh(new THREE.PlaneGeometry(0.89, 0.14), wm); w.rotation.x = -Math.PI / 2; w.position.set(1.795, -0.086, z); scene.add(w);
     addInteract(w, { label: tr('排水沟积水'), reach: 1.9, verb: () => state.stage !== 'revealed' ? tr('看水面') : carry.card && !carry.washed ? tr('把名刺浸进水里') : carry.ladle && !carry.water ? tr('舀水') : '', use: useWater });
   }
+  addPuddles();
   // 小肖, at dawn (fiction)
   xiao = new THREE.Group(); xiao.visible = false;   // 11-26: a person, not a capsule: legs, hips, torso, arms, neck, head, helmet. Faces +x, about 1.3 tall
   const M = (c, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
@@ -2368,6 +2385,45 @@ function buildProps() {
   const hl = new THREE.SpotLight(0xffffff, 2.4, 7, Math.PI / 7, 0.5, 1.5); hl.position.set(0.11, 0.06, 0); hl.target.position.set(1.2, -0.25, 0); hx.add(hl, hl.target);
   xiao.userData.walk = t => { const a = Math.sin(t) * 0.4; legs[0].rotation.z = a; legs[1].rotation.z = -a; arms[0].rotation.z = -a * 0.6; arms[1].rotation.z = a * 0.6; };
   xiao.userData.head = hx; scene.add(xiao);
+}
+// 11-29: a little standing water on the floor, in low spots along the walls, never where something lies (it would hide it);
+// round each pool the bricks are dark with wet. Only the water itself catches the torch.
+function blobTex(seed, soft) {
+  const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), im = g.createImageData(S, S);
+  const h = (x, y) => { let v = Math.sin(x * 12.9898 + y * 78.233 + seed * 3.7) * 43758.5453; return v - Math.floor(v); };
+  const n = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v; };
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = (x / S - 0.5) * 2, dy = (y / S - 0.5) * 2, d = Math.hypot(dx, dy);
+    const f = 1 - d + 0.45 * (n(x / 18, y / 18) - 0.5) + 0.2 * (n(x / 7, y / 7) - 0.5);
+    const a = Math.min(1, Math.max(0, (f - 0.12) / soft));
+    const i = (y * S + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = a * 255; im.data[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.NoColorSpace; return t;
+}
+// what the water mirrors: the brick vault, caught once from the middle of the 后室 (faint; only while the torch is on)
+const puddleMats = []; let _penv = null;
+function puddleEnv() {
+  if (_penv) return _penv;
+  const rt = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }), cc = new THREE.CubeCamera(0.05, 10, rt);
+  cc.position.set(4.6, 0.25, -0.6); scene.add(cc);
+  const h0 = hemi.intensity, v0 = lamp.visible; hemi.intensity = 1.0; lamp.visible = lampSpill.visible = false;
+  cc.update(renderer, scene); hemi.intensity = h0; lamp.visible = lampSpill.visible = v0; scene.remove(cc);
+  return _penv = rt.texture;
+}
+function addPuddles() {
+  const keep = [...artifacts.map(a => a.root.getWorldPosition(new THREE.Vector3())), floorTorch.position, floorBook.position, ...Object.values(pageMeshes).map(m => m.getWorldPosition(new THREE.Vector3()))];
+  const spots = [[3.75, -0.66, 0.44, 0.2, 0.1], [5.35, -0.7, 0.3, 0.16, -0.2], [5.65, 0.64, 0.32, 0.17, 0.3], [6.3, 0.34, 0.22, 0.15, 0.5], [3.4, 0.68, 0.26, 0.14, -0.4], [1.3, 0.7, 0.22, 0.13, 0.2]];
+  let k = 0;
+  for (const [x, z, w, d, rot] of spots) {
+    if (keep.some(p => Math.hypot(p.x - x, p.z - z) < 0.3 + w / 2)) continue;
+    const top = bricks ? bricks.floorTop(x, z) : 0; if (!isFinite(top)) continue;
+    const wet = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.7, d * 1.9), new THREE.MeshLambertMaterial({ color: 0x0d0904, transparent: true, opacity: 0.22, alphaMap: blobTex(k + 9, 0.9), depthWrite: false, clippingPlanes: [roofPlane] }));
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: 0x4a3c28, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.88, alphaMap: blobTex(k, 0.12), envMap: puddleEnv(), envMapIntensity: 0.6, depthWrite: false, clippingPlanes: [roofPlane] }));
+    puddleMats.push(water.material);
+    for (const [m, dy] of [[wet, 0.0008], [water, 0.0016]]) { m.rotation.set(-Math.PI / 2, 0, rot); m.position.set(x, top + dy, z); m.receiveShadow = true; m.renderOrder = 2; scene.add(m); }
+    k++;
+  }
 }
 function restoreProps() {
   if (state.torch) { floorTorch.visible = false; floorLight.intensity = 0; }
@@ -2667,6 +2723,7 @@ const clock = new THREE.Clock(); let hintT = 0, lowT = 0;
 // resolution follows the frame rate: each second, under ~30 fps → 20% fewer pixels per side; steadily over ~50 fps → a little more (never above what failed before)
 const perf = { last: 0, n: 0, sum: 0, good: 0, warned: false, logged: 0 };
 function adaptRes() {
+  if (HQ) return;
   const now = performance.now(), d = now - perf.last; perf.last = now;
   if (document.hidden || d > 1000 || d <= 0) { perf.n = 0; perf.sum = 0; return; }
   perf.n++; perf.sum += d; if (perf.sum < 1000 || perf.n < 4) return;
@@ -2746,7 +2803,18 @@ function frame() {
   { const inC = inCoffin(); if (inC && !wasInCoffin && state.stage === 'revealed') T.track('step', { s: 'intoCoffin', ladle: carry.ladle, water: carry.water, card: carry.card, washed: carry.washed }); if (inC && !wasInCoffin && state.stage === 'revealed' && carry.ladle && !carry.ink) { const l = !carry.water ? S.STEPS.ink.dry : !carry.card ? S.STEPS.ink.noCard : !carry.washed ? S.STEPS.ink.unwashed : ''; if (l) say([l]); } wasInCoffin = inC; }
   // full-screen paper overlays hide the tomb: skip drawing it (saves battery on phones)
   if (dawnPaint) dawnPaint();
-  if (!(notebook.isOpen || !$('memory').hidden || !$('ending').hidden || !$('composer').hidden)) { renderer.render(scene, camera); adaptRes(); } else perf.n = 0;
+  if (!(notebook.isOpen || !$('memory').hidden || !$('ending').hidden || !$('composer').hidden)) { drawFrame(); adaptRes(); } else perf.n = 0;
+}
+// 11-29: the frame goes through the beam pass while a torch is on (its light shows in the dusty air), straight to the screen otherwise
+const beam = SOFT_GL ? null : createBeam(renderer, scene, camera, { msaa: true });
+function drawFrame() {
+  lampSpill.intensity = lamp.intensity * SPILL; lampSpill.visible = lamp.visible;
+  for (const m of puddleMats) m.envMapIntensity = lamp.visible ? 0.6 : 0;
+  if (!beam) { renderer.render(scene, camera); return; }
+  const ls = [];
+  if (lamp.visible && mode === 'fp') ls.push({ light: lamp }, { light: lampSpill });
+  if (floorLight && floorLight.intensity > 0 && floorTorch?.visible) ls.push({ light: floorLight });
+  beam.render(ls, { haze: HAZE });
 }
 renderer.setAnimationLoop(frame);
 
@@ -2760,7 +2828,9 @@ loadModel().then(gltf => {
     o.userData = { ...src.userData, name: src.name || o.name };
     const md = modeFor(o.userData);
     let mat;
-    if (md >= 0) mat = tombMaterial(md);
+    if (o.userData.kind === 'masonry' && MUD_ZONES.has(o.userData.name)) mat = mudMat;           // 11-29: bedding under the real bricks (bricks.js)
+    else if (o.userData.kind === 'floor' && o.userData.name !== 'Floor_Qianshi_Bed') { mat = hiddenMat; floorBeds.push(o); }   // collider only; a lowered copy is drawn
+    else if (md >= 0) mat = tombMaterial(md);
     else { mat = o.material.clone(); mat.side = THREE.DoubleSide; mat.clippingPlanes = [roofPlane];
       if (o.userData.kind === 'find_unknown') { mat.color.setHex(0x6e5844); mat.opacity = 0.55; }   // placeholder: only the plan position is known
     }
@@ -2770,8 +2840,16 @@ loadModel().then(gltf => {
     if (o.userData.name === 'Yongdao_Fengmen') wallMesh = o;
   });
   scene.add(gltf.scene); gltf.scene.updateMatrixWorld(true); ground.updateMatrixWorld(true);
+  for (const o of floorBeds) {   // the bedding of the floor bricks, 6 mm down: the bricks' tops are at the surveyed floor level
+    const c = new THREE.Mesh(o.geometry, mudMat); c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.position.y -= 0.006;
+    c.receiveShadow = true; o.parent.add(c); o.castShadow = false;
+  }
+  for (const m of tombMeshes) if (m.material !== hiddenMat) { m.castShadow = true; m.receiveShadow = true; }
+  gltf.scene.updateMatrixWorld(true);
   setupLid();
   buildCollider();
+  return buildBricks({ scene, tombMeshes, roofPlane }).then(b => { bricks = b; if (DEV) window.__bricks = b; return gltf; });
+}).then(gltf => {
   const fontReady = document.fonts ? Promise.race([Promise.all([document.fonts.load('600 64px "Noto Serif SC"', '鄱陽雷鋽再拜問起居字仲處弟黃得章上大泉當千五銖□…'),
     document.fonts.load('64px ' + BRUSH, '弟子雷鋽再拜問起居鄱陽鄱阳字仲處雷')]), new Promise(r => setTimeout(r, 4000))]) : Promise.resolve();
   return fontReady.catch(() => {}).then(() => {
@@ -2779,7 +2857,7 @@ loadModel().then(gltf => {
     // a thing goes by its real name once the player knows what it is (the slips are just “木片” until 1.8; the coin is “铜钱” until its legend is read)
     for (const [id, rules] of Object.entries(S.KNOWN_NAME)) { const it = itemOf(id); if (!it) continue; const plain = it.name;
       Object.defineProperty(it, 'name', { get: () => rules.find(r => r.when.every(cond))?.name || plain, configurable: true }); }
-    artifacts.forEach(a => a.root.traverse(m => { if (m.isMesh) artifactMeshes.push(m); }));
+    artifacts.forEach(a => a.root.traverse(m => { if (m.isMesh) { artifactMeshes.push(m); m.castShadow = true; m.receiveShadow = true; } }));
     buildProps(); restoreProps();
     for (const id of state.rubbed || []) rootOf(id)?.rust?.clear();
     if (state.rubbed?.length && !state.clear.includes('daquan.text')) state.clear.push('daquan.text');   // 11-22: old saves wiped the coin but still had to zoom in
