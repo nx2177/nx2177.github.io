@@ -1164,6 +1164,9 @@ if ($id('tut')) { new MutationObserver(() => requestAnimationFrame(fitSay)).obse
 // 11-29: an 操作 line can be clicked away, like a thought. A tutorial step or a how-to-look tip closed this way counts as done
 // and doesn't come back; the other lines (how to do the operation on screen, the guided steps) stay away until the page is reloaded.
 const tutClosed = new Set();
+// 11-29: an 操作 line also goes by itself after a while, as if clicked away
+const TUT_MS = 12000;
+setInterval(() => { const el = $id('tut'); if (el && !el.hidden && tutShown && performance.now() - tutSince > TUT_MS) closeTut(); }, 500);
 function closeTut() {
   const el = $('tut'), id = tutShown; el.hidden = true; if (!id) return;
   if (S.TUTORIAL.some(x => x.id === id) || (id.startsWith('op-') && TIP_DONE[id.slice(3)])) { if (!state.tut.includes(id)) { state.tut.push(id); save(); } }
@@ -1639,9 +1642,11 @@ function say(lines, { log = true } = {}) {
   sayChain = sayChain.then(async () => {
     for (const l of lines) { if (gen !== sayGen) break; const x = typeof l === 'string' ? { t: l } : l;
       el.replaceChildren(); if (x.mem) el.append(Object.assign(document.createElement('span'), { className: 'm', textContent: x.mem }));
-      el.append(x.t, Object.assign(document.createElement('span'), { className: 'more', textContent: S.SAY_MORE }));
+      el.append(x.t);
       el.hidden = false; el.style.opacity = 1; sayShownAt = performance.now();
-      await new Promise(res => { sayNext = res; });
+      // 11-29: a line goes by itself after a while (longer for longer lines); a click still moves on at once
+      const txt = String(x.t || ''), ms = Math.min(8000, Math.max(2600, 1400 + txt.length * 120)) + (x.mem ? 1000 : 0);
+      await new Promise(res => { sayNext = res; const tm = setTimeout(() => { if (sayNext === res) { sayNext = null; sayHow = 'auto'; res(); } }, ms); });
       T.track('say', { t: zh(x.t || '').slice(0, 80), s: Math.round((performance.now() - sayShownAt) / 100) / 10, how: sayHow, ...(x.mem ? { mem: true } : {}) }); sayHow = 'click';
       el.style.opacity = 0; await wait(180); }
     el.hidden = true;
@@ -1713,7 +1718,7 @@ notebook = createNotebook({ state, save, getArtifact, sfx,
       // the guide line sits at the bottom like every other “操作” line (not in the notebook's top bar)
       const lit = fig || (!bookLinesPending && !state.tut.includes('nbpick') && !state.tut.includes('nbpick-shown')), el = $('tut');   // 11-22: said once, not every time the book opens
       if (lit && !fig) { state.tut.push('nbpick-shown'); save(); }
-      if (lit) { $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = fig ? S.FIG_GUIDE.book : S.NB_PICK_TIP; el.classList.add('insp', 'nbtip'); el.hidden = false; tutShown = 'nb'; }
+      if (lit) { $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = fig ? S.FIG_GUIDE.book : S.NB_PICK_TIP; el.classList.add('insp', 'nbtip'); el.hidden = false; if (tutShown !== 'nb') tutSince = performance.now(); tutShown = 'nb'; }
       return; }
     $('tut').classList.remove('nbtip'); tutShown = null; renderTut();
     if (pickThought) { const t = pickThought; pickThought = null; say([t]); }
