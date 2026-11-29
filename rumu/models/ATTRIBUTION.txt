@@ -1,4 +1,0 @@
-remains.bin — the bones in the coffin — is built by scripts/14_remains.py from:
-BodyParts3D, (c) The Database Center for Life Science, licensed under CC Attribution 4.0 International
-https://dbarchive.biosciencedbc.jp/en/bodyparts3d/   https://creativecommons.org/licenses/by/4.0/
-Changes: meshes simplified, posed lying supine, displaced and broken to look decayed, recoloured.
