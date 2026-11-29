@@ -1,5 +1,10 @@
 // 英文版：中文原句 → 英文。由 i18n 的翻译表生成；改英文直接改这里就行（键必须和中文原句一字不差）。
 export const EN = {
+"登记表上空着的一栏也能点：点一下亮着的「墓主姓名」，拿它和别的东西放在一起看看": "The empty lines of the register can be picked too: click the lit \"Name of the deceased\" and put it next to something",
+"再挑一件你觉得和它有关的东西：耳杯、名刺、青瓷钵都行": "Now pick something you think has to do with it: the ear cup, a name card or a celadon bowl",
+"再挑一件看过的东西试试": "Now pick something you have looked at",
+"不知道一件东西有什么用的时候，就拿它和登记表上空着的一栏比一比。": "When I can't tell what a thing is good for, I can hold it up against an empty line of the register.",
+
 "密码不对": "Wrong password",
 "内测密码": "Beta password",
 "出口塌了，只能等天亮，队里会来人。在那之前，先把能看的看一看——登记表还空着一半。": "The way out has caved in. I'll have to wait for daylight; the team will come. Until then, look at whatever there is to look at \u2014 the register is still half empty.",

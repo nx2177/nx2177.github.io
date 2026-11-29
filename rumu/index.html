@@ -1123,7 +1123,7 @@ let tipItem = null;
 // (its own key, done only by putting the tiger beside the 「虎子」 note: an older save, or any other comparison, must not skip it)
 // the notes-to-object guide on the vessel chart (11-21): state.figGuide 'book' (frame the chart in the notebook) → 'pick' (frame one object) → done
 const shapeMiss = {};
-let figTarget = null, figFollow = null, figNote = false;
+let figTarget = null, figFollow = null, figNote = false, regPick = false;
 // 'seek': the chart came before anything it could be compared with. The first such thing the player looks at (the bowl once its lattice is seen)
 // brings the chart to mind, then 「放在旁边…」 and the chart in the notes are framed ('back')
 function figSeek(it) {
@@ -1187,12 +1187,13 @@ function renderTut() {
     if (tutShown !== x.id) { tutShown = x.id; tutSince = performance.now(); $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = x.t; el.classList.remove('nbtip'); tutLog('op-how-' + (opRun?.op || ''), 'show', x.t); }
     el.classList.add('insp'); el.hidden = false; return; }
   const blocked = (!state.tutOn && !rubTip) || !started || cine || notebook?.isOpen || mode !== 'fp' || !$('memory').hidden || !$('opstage').hidden
-    || (picking && !guideOn() && !figTarget && !figNote) || (where === 'world' && !$('hint').hidden && $('hint').textContent);
+    || (picking && !guideOn() && !figTarget && !figNote && !regPick) || (where === 'world' && !$('hint').hidden && $('hint').textContent);
   let x = blocked ? null : tutCurrent(where);
   if (!blocked && rubTip) x = opTip();
   if (x && picking) x = { id: 'op-compare-pick', t: S.COMPARE_GUIDE.pick };
   if (picking && figTarget && state.tutOn && !cine) x = { id: 'fig-pick', t: S.FIG_GUIDE.pick.replace('{name}', itemOf(figTarget.id).name) };
   if (picking && figNote && state.tutOn && !cine) x = { id: 'fig-note', t: S.FIG_GUIDE.pickNote };
+  if (picking && regPick && !cine) x = { id: 'reg-pick', t: S.REG_GUIDE.items.some(i => state.seen.includes(i)) ? S.REG_GUIDE.pick : S.REG_GUIDE.pickAny };
   document.getElementById('i-side')?.classList.toggle('hl-on', x?.hlEl === 'i-side');
   if (x && x.wait && tutShown === x.id && performance.now() - tutSince > x.wait * 1000) { state.tut.push(x.id); tutLog(x.id, 'done'); save(); return renderTut(); }
   if (x && tutClosed.has(x.id)) x = null;
@@ -1520,6 +1521,7 @@ const inspector = (() => {
     picking = true; const el = $('picker'); el.hidden = false; if (guideOn()) ptab = 'n';
     T.track('side', { a: A, from: back ? 'nb' : 'lens', ...(B ? { swap: B } : {}) });
     figTarget = null; figNote = false;
+    regPick = state.regGuide === 'pick' && A === 'f:name'; if (regPick) ptab = 'a';
     if (state.figGuide === 'pick' && A === 'n:pF') {
       const c = figCandidates()[0];
       if (c) { figTarget = c; ptab = 'a'; if (!state.figIntro) { state.figIntro = true; save(); sayFresh(); say([S.FIG_GUIDE.intro[c.type]], { log: false }); } }
@@ -1541,7 +1543,7 @@ const inspector = (() => {
     const pl = el.children[1];
     if (!items.length) pl.append(Object.assign(document.createElement('div'), { className: 'none', textContent: ptab === 'a' ? tr('还没有仔细看过别的器物。') : ptab === 'd' ? tr('推断页上还什么也没有。') : tr('这里还没有东西。') }));
     for (const [k, name, sub] of items) { const b = document.createElement('button'); b.textContent = name; if (sub) b.append(Object.assign(document.createElement('small'), { textContent: sub }));
-      if ((k === 'n:pH' && guideOn()) || (figTarget && k === 'a:' + figTarget.id) || (figNote && k === 'n:pF')) { b.classList.add('hl-on'); requestAnimationFrame(() => b.scrollIntoView({ block: 'nearest' })); }   // a guide: this one
+      if ((regPick && S.REG_GUIDE.items.some(i => k === 'a:' + i)) || (k === 'n:pH' && guideOn()) || (figTarget && k === 'a:' + figTarget.id) || (figNote && k === 'n:pF')) { b.classList.add('hl-on'); requestAnimationFrame(() => b.scrollIntoView({ block: 'nearest' })); }   // a guide: this one
       b.onclick = () => api.setB(k); pl.append(b); }
     renderTut();
   }
@@ -1704,6 +1706,7 @@ let nbT0 = 0, nbView = null, nbPages = 0;
 const pageName = id => ({ reg: '登记表', ded: '推断', mem: '想起的事' })[id] || zh(S.PAGE_BY_ID[id]?.title || id);
 notebook = createNotebook({ state, save, getArtifact, sfx,
   onCompare: key => { tutDid('nbpick'); if (state.figGuide === 'book' && key === 'n:pF') { state.figGuide = 'pick'; notebook.hlKey = null; save(); }
+    if (state.regGuide === 'book' && key === 'f:name') { state.regGuide = 'pick'; notebook.hlKey = null; save(); }
     T.track('take', { k: key, nm: zh(thingName(key)) }); notebook.close(); inspector.compareFrom(key, () => notebook.open(undefined, 'back')); },
   memoryPicture: id => memoryPicture(id, 0),
   replayMemory: id => { T.track('replay', { id }); notebook.close(); showMemory(id, { replay: true }).then(() => notebook.open('mem', 'back')); },
@@ -1718,11 +1721,13 @@ notebook = createNotebook({ state, save, getArtifact, sfx,
     if (open) { if (document.pointerLockElement) document.exitPointerLock(); keys.clear(); climbHeld = false;
       const tip = document.querySelector('.nb-bar .tip'), fig = state.figGuide === 'book';
       if (tip) tip.style.visibility = bookLinesPending ? 'hidden' : '';   // 11-28: the first look at the book has no instructions on it
-      notebook.hlKey = fig ? 'n:pF' : null;
+      const reg = !fig && ['book', 'pick'].includes(state.regGuide) && !state.fills.name;
+      if (reg && state.regGuide === 'pick') { state.regGuide = 'book'; save(); }   // came back without comparing: start over from the field
+      notebook.hlKey = fig ? 'n:pF' : reg ? 'f:name' : null;
       // the guide line sits at the bottom like every other “操作” line (not in the notebook's top bar)
-      const lit = fig || (!bookLinesPending && !state.tut.includes('nbpick') && !state.tut.includes('nbpick-shown')), el = $('tut');   // 11-22: said once, not every time the book opens
+      const lit = fig || reg || (!bookLinesPending && !state.tut.includes('nbpick') && !state.tut.includes('nbpick-shown')), el = $('tut');   // 11-22: said once, not every time the book opens
       if (lit && !fig) { state.tut.push('nbpick-shown'); save(); }
-      if (lit) { $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = fig ? S.FIG_GUIDE.book : S.NB_PICK_TIP; el.classList.add('insp', 'nbtip'); el.hidden = false; if (tutShown !== 'nb') tutSince = performance.now(); tutShown = 'nb'; }
+      if (lit) { $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = fig ? S.FIG_GUIDE.book : reg ? S.REG_GUIDE.book : S.NB_PICK_TIP; el.classList.add('insp', 'nbtip'); el.hidden = false; if (tutShown !== 'nb') tutSince = performance.now(); tutShown = 'nb'; }
       return; }
     $('tut').classList.remove('nbtip'); tutShown = null; renderTut();
     if (pickThought) { const t = pickThought; pickThought = null; say([t]); }
@@ -1804,6 +1809,7 @@ function addDed(id, from = [], kind, q = false) {
   }
   if (q) state.dedQ[id] = true;
   const fills = S.DEDUCTIONS[id]?.fill || [];
+  if (fills.length && !state.regGuide && !state.tut.includes('guide-reg') && !state.fills.name) { state.regGuide = 'pending'; }   // 11-29: the first line written on the register starts the register guide (once it has been written)
   for (const f of fills) state.fills[f] = q ? 'q' : true;
   T.track('ded', { id, t: zh(S.DEDUCTIONS[id]?.t), kind: S.DEDUCTIONS[id]?.kind, q });
   for (const f of fills) T.track('fill', { f, q });
@@ -1871,6 +1877,7 @@ async function flushMemories() {
   }
   flushing = false;
   runAuto();
+  if (state.regGuide === 'pending' && !pendingReveal) { state.regGuide = 'book'; save(); if (!state.fills.name && !inspector.open) notebook.open('reg'); }   // the register opens again, this time to be used: the guide starts
   if (pendingReveal) { pendingReveal = false; const [q, a] = S.SHEET_ANSWER_ON_REVEAL; (state.answers[q] ||= []).includes(a) || state.answers[q].push(a); save();
     if (inspector.open) inspector.close(); if (notebook.isOpen) notebook.close(); if (state.stage === 'explore') finale(); }
 }
@@ -1988,6 +1995,8 @@ function rowDone(row) {
 function runCompare(A, B, quiet) {
   lastSaid = '';
   const r = runCompare0(A, B, quiet);
+  if (!quiet && state.regGuide === 'pick' && [A, B].includes('f:name')) {   // 11-29: the register guide ends with what it was for
+    state.regGuide = 'done'; regPick = false; if (!state.tut.includes('guide-reg')) { state.tut.push('guide-reg'); tutLog('guide-reg', 'done'); } save(); say([S.REG_GUIDE.end]); renderTut(); }
   if (!quiet) { const d = { a: A, b: B, an: zh(thingName(A)), bn: zh(thingName(B)), r }; T.track('cmp', { ...d, line: lastSaid }); recentCmp.push(d); if (recentCmp.length > 5) recentCmp.shift(); }
 }
 const recentCmp = [];

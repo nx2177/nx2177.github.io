@@ -53,6 +53,7 @@ html[lang="en"] .rrow { grid-template-columns: 104px 1fr; } html[lang="en"] .rro
 .rrow .qm.out { opacity: 0; }
 .fillv .ch { display: inline-block; animation: ink .5s ease both; }
 @keyframes ink { from { opacity: 0; filter: blur(2px); } to { opacity: 1; filter: none; } }
+.blankline.hl-on { outline: 2px solid #e0a24a; outline-offset: 4px; border-radius: 2px; }   /* a guide points at an empty line of the register (11-29) */
 .nb .tapon { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 8; font: 13px var(--font-body); color: #f4ecda; background: rgba(40,30,18,.8); padding: 5px 14px; border-radius: 12px; pointer-events: none; }
 .dl .qm.x { text-decoration: line-through; text-decoration-thickness: 2px; color: rgba(18,14,10,.45); }
 .dl .repl { font: 17px var(--font-brush); color: #3a2a1a; margin-left: 10px; }
@@ -632,7 +633,7 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
         unq.clear(); hiding.clear(); dirty = true;
         const tip = h('div', { class: 'tapon' }, tr('点一下，回去')); spread.append(tip);
         const done = e => { e?.preventDefault?.(); e?.stopPropagation?.(); removeEventListener('keydown', done, true); root.removeEventListener('pointerdown', done, true); tip.remove();
-          root.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
+          { const eat = ev => { ev.stopPropagation(); ev.preventDefault(); }; root.addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => root.removeEventListener('click', eat, true), 400); }   // 11-29: only the click of this same tap; left on, it ate the first click when the book was opened again
           if (!wasOpen) api.close(); res(); };
         setTimeout(() => { addEventListener('keydown', done, true); root.addEventListener('pointerdown', done, true); }, 200);
       });
@@ -654,7 +655,7 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
         hidingDed.clear(); dirty = true; draw();
         const tip = h('div', { class: 'tapon' }, tr('点一下，回去')); spread.append(tip);
         const done = e => { e?.preventDefault?.(); e?.stopPropagation?.(); removeEventListener('keydown', done, true); root.removeEventListener('pointerdown', done, true); tip.remove();
-          root.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
+          { const eat = ev => { ev.stopPropagation(); ev.preventDefault(); }; root.addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => root.removeEventListener('click', eat, true), 400); }   // 11-29: only the click of this same tap; left on, it ate the first click when the book was opened again
           if (!wasOpen) api.close(); res(); };
         setTimeout(() => { addEventListener('keydown', done, true); root.addEventListener('pointerdown', done, true); }, 200);
       });
