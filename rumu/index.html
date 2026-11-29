@@ -1148,10 +1148,11 @@ function opTip() {
   if (inspector?.crusted) return { id: 'op-rub', t: S.RUB.hint, touch: S.RUB.touch };   // 11-22: the wiping hint sits at the bottom like the other operation tips
   if (it?.clues && !inspector?.crusted) {
     const c = it.clues.find(c => c.how !== 'rub' && !state.clear.includes(c.key) && (!c.need || state.clear.includes(it.clues.find(x => x.id === c.need).key)));
-    if (c && !state.tut.includes('op-' + tipType(c))) type = tipType(c);
+    if (c) type = tipType(c);   // 11-29: shown every time a thing is taken up, not only until learned
   }
   if (!type && guideOn()) return { id: 'guide-huzi', t: S.COMPARE_GUIDE.side, hlEl: 'i-side' };
   if (!type && figBackOn()) return { id: 'guide-fig-side', t: S.FIG_GUIDE.side, hlEl: 'i-side' };
+  if (!type && it && inspector?.open) type = 'turn';   // nothing left to find on it: the general how-to-look line
   if (!type) return null;
   const x = S.OP_TIPS[type]; return { id: 'op-' + type, t: x.t, touch: x.touch };
 }
@@ -1166,11 +1167,11 @@ if ($id('tut')) { new MutationObserver(() => requestAnimationFrame(fitSay)).obse
 const tutClosed = new Set();
 // 11-29: an 操作 line also goes by itself after a while, as if clicked away
 const TUT_MS = 12000;
-setInterval(() => { const el = $id('tut'); if (el && !el.hidden && tutShown && performance.now() - tutSince > TUT_MS) closeTut(); }, 500);
+setInterval(() => { const el = $id('tut'); if (el && !el.hidden && tutShown && performance.now() - tutSince > (el.classList.contains('insp') ? 5000 : TUT_MS)) closeTut(); }, 500);   // in the 放大镜: 5 s
 function closeTut() {
   const el = $('tut'), id = tutShown; el.hidden = true; if (!id) return;
   if (S.TUTORIAL.some(x => x.id === id) || (id.startsWith('op-') && TIP_DONE[id.slice(3)])) { if (!state.tut.includes(id)) { state.tut.push(id); save(); } }
-  else tutClosed.add(id);
+  tutClosed.add(id);   // gone for now; the 放大镜 lines come back the next time a thing is taken up
   tutLog(id, 'close'); document.getElementById('i-side')?.classList.remove('hl-on');
 }
 function renderTut() {
@@ -1475,6 +1476,8 @@ const inspector = (() => {
     slotShow($('slotA'), $('lensA'), $('paperA'), A, lensA, t.root);
     $('slotB').hidden = true; $('slots').hidden = false; $('opstage').hidden = true; opOpen = false; closePicker();
     card(); requestAnimationFrame(() => lensA.resize());
+    for (const id of [...tutClosed]) if (id.startsWith('op-') || id.startsWith('guide-') || id.startsWith('fig-')) tutClosed.delete(id);   // 11-29: each time a thing is taken up, its 操作 line shows again
+    tutShown = null;
     lookedAt(t.item); tipItem = t.item; figSeek(t.item); renderTut();
   };
   api.showImage = (it, tex) => {   // the still water in the drain
@@ -1741,13 +1744,13 @@ function artifactVerb(a) {
 /* ---------- 我的想法 when you first see a thing clearly, and what seeps in after a memory ---------- */
 function lookedAt(it) {
   if (!it || state.stage === 'dark') return;
-  if (!state.thoughtSeen.includes(S.THOUGHT_SHARE[it.id] || it.id)) sayFresh();
+  if (S.THOUGHTS[S.THOUGHT_SHARE[it.id] || it.id]) sayFresh();
   const lines = [];
   if (!state.seen.includes(it.id)) { state.seen.push(it.id); notebook.invalidate(); }
   // 2.1: the first of the toilet things in the coffin, while nobody has worked out whether he was a man or a woman
   if (S.TOILETRY.includes(it.id) && !has('female') && !has('male') && state.stage === 'explore') { lines.push(S.FEMALE_GUESS); addDed('female', [], 'guess'); }
   const tk = S.THOUGHT_SHARE[it.id] || it.id; let tkNow = null; const seepNow = [];
-  if (S.THOUGHTS[tk] && !state.thoughtSeen.includes(tk)) { state.thoughtSeen.push(tk); tkNow = tk; lines.push(S.THOUGHTS[tk]); }
+  if (S.THOUGHTS[tk]) { if (!state.thoughtSeen.includes(tk)) { state.thoughtSeen.push(tk); tkNow = tk; } lines.push(S.THOUGHTS[tk]); }   // 11-29: a thing's thought comes every time it is taken up
   for (const s of S.SEEP) if ((s.id === it.id || s.id === kindOf(it.id)) && state.memories.includes(s.after) && !state.seepSeen.includes(s.after + s.id)) { state.seepSeen.push(s.after + s.id); seepNow.push(s.after + s.id); lines.push({ mem: s.mem, t: s.t }); }
   save();
   if (lines.length) { const lp = lookPending = { tk: tkNow, seep: seepNow }; say(lines).then(() => { if (lookPending === lp) lookPending = null; }); }
