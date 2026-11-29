@@ -14,16 +14,17 @@ const rr = (a, b) => a + (b - a) * rnd();
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 function boneMaterial(roofPlane) {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, clippingPlanes: roofPlane ? [roofPlane] : [] });
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, clippingPlanes: roofPlane ? [roofPlane] : [] });
   m.onBeforeCompile = sh => {
     sh.vertexShader = 'varying vec3 vBP;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vBP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = 'varying vec3 vBP;\nfloat bh(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\nfloat bn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f); return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+vec3(1,1,1)),f.x),f.y),f.z); }\n' +
       sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         float s = bn(vBP * 60.0) * 0.6 + bn(vBP * 220.0) * 0.4;
-        diffuseColor.rgb *= 0.72 + 0.45 * s;                                   // stained, pitted
+        diffuseColor.rgb *= 0.85 + 0.25 * s;                                   // stained, pitted
+        if (!gl_FrontFacing) diffuseColor.rgb *= 0.35;                          // inside a broken end
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.12, 0.08), smoothstep(0.62, 0.8, bn(vBP * 25.0 + 3.0)) * 0.6);   // silt clinging`);
   };
-  m.customProgramCacheKey = () => 'bone1';
+  m.customProgramCacheKey = () => 'bone2';
   return m;
 }
 // bone colour: yellow-brown, darker where it lay in the wet
@@ -103,55 +104,34 @@ function bake(g, mat) {
   g.clear(); g.add(one, ...keep); return g;
 }
 
+// the real bones (scripts/14_remains.py, from BodyParts3D, (c) DBCLS, CC BY 4.0): fetched once, shared by both forms
+let real = null;
+function realBones(url) {
+  return real || (real = fetch(url).then(r => r.arrayBuffer()).then(buf => {
+    const dv = new DataView(buf), hl = dv.getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
+    let o = 4 + hl; const out = {};
+    for (const p of head.parts) {
+      const q = new Uint16Array(buf, o, p.nv * 3); o += p.nv * 6; o += o % 4;
+      const c = new Uint8Array(buf, o, p.nv * 3); o += p.nv * 3; o += (4 - o % 4) % 4;
+      const ix = new Uint32Array(buf, o, p.nt * 3); o += p.nt * 12;
+      const pos = new Float32Array(p.nv * 3);
+      for (let i = 0; i < p.nv * 3; i++) { const k = i % 3; pos[i] = p.min[k] + (p.max[k] - p.min[k]) * q[i] / 65535; }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(c).map(x => Math.pow(x / 255, 2.2)), 3));
+      g.setIndex(new THREE.BufferAttribute(new Uint32Array(ix), 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+      out[p.name] = g;
+    }
+    return out;
+  }));
+}
+const URL_BONES = new URL('./models/remains.bin', import.meta.url).href;
+
 // head at x = hx, lying along -x; y0 = the board's top; the bones sink ~40% into the silt
-export function skeleton(roofPlane, { hx = 5.6, y0 = 0.12, z0 = 0.0 } = {}) {
-  seed = 7; const g = new THREE.Group(), mat = boneMaterial(roofPlane), Y = r => y0 + r * 0.55;
-  // skull, turned to its left and tipped; the jaw slipped down beside it
-  addMesh(g, skull(), mat, v3(hx - 0.02, Y(0.06), z0 + 0.02), [0.12, 0.35, 0.05]);
-  addMesh(g, curvedBone([v3(0.01, 0.012, 0.042), v3(-0.035, 0, 0.038), v3(-0.06, 0, 0), v3(-0.035, 0, -0.038), v3(0.01, 0.012, -0.042)], 0.01, 0.7), mat, v3(hx - 0.1, Y(0.01), z0 - 0.04), [0, 0.45, 0]);   // the jaw, slipped off to one side
-  for (let i = 0; i < 7; i++) addMesh(g, lump(0.004, 0.006, 0.004), mat, v3(hx - 0.155 + rr(-0.02, 0.02), Y(0.004), z0 - 0.02 + i * 0.012 + rr(-0.006, 0.006)), [rr(0, 3), rr(0, 3), 0], TOOTH);   // loose teeth
-  // spine: neck to sacrum, some vertebrae gone, the line wavering
-  const sx0 = hx - 0.2, sx1 = hx - 0.82;
-  for (let i = 0; i < 22; i++) { if (rnd() < 0.22) continue; const t = i / 21, x = sx0 + (sx1 - sx0) * t, s = 0.013 + 0.012 * t;
-    addMesh(g, lump(s * 0.8, s * 0.7, s * 1.4), mat, v3(x, Y(s * 0.6), z0 + Math.sin(t * 5) * 0.012 + rr(-0.006, 0.006)), [0, rr(-0.3, 0.3), 0]); }
-  // ribs, collapsed flat to both sides, broken short, many gone
-  for (let i = 0; i < 11; i++) for (const side of [1, -1]) {
-    if (rnd() < 0.35) continue;
-    const x = sx0 - 0.07 - i * 0.026, len = (0.12 + 0.07 * Math.sin(Math.PI * (i + 2) / 13)) * rr(0.45, 1);
-    const R = len * 0.62, F = 1.75 * len / (R * 2.2) + 0.5, pts = [];
-    for (let k = 0; k <= 6; k++) { const f = F * k / 6; pts.push(v3(-R * (1 - Math.cos(f)) * 0.9, 0, side * (0.015 + R * Math.sin(f)))); }
-    addMesh(g, curvedBone(pts, 0.0042, 0.45), mat, v3(x + rr(-0.008, 0.008), Y(0.006), z0), [0, rr(-0.12, 0.12), 0]);
-  }
-  // clavicles, shoulder blades (flat, mostly hidden under the ribs)
-  for (const side of [1, -1]) {
-    addMesh(g, curvedBone([v3(0, 0, 0), v3(-0.02, 0, side * 0.06), v3(0.005, 0, side * 0.13)], 0.006), mat, v3(sx0 - 0.03, Y(0.008), z0 + side * 0.02), [0, rr(-0.2, 0.2), 0]);
-    addMesh(g, rough(new THREE.CircleGeometry(0.05, 3).rotateX(-Math.PI / 2).scale(1.3, 1, 0.9), 0.15, 30), mat, v3(sx0 - 0.09, Y(-0.004), z0 + side * 0.11), [0, side * 0.5 + 0.3, 0], DARK);
-  }
-  // pelvis: two broken, flattened wings and the sacrum
-  for (const side of [1, -1]) addMesh(g, rough(lump(0.075, 0.012, 0.05, 2), 0.2, 40), mat, v3(sx1 - 0.03, Y(0.012), z0 + side * 0.085), [0, side * 0.6, side * 0.25], DARK);
-  addMesh(g, lump(0.05, 0.02, 0.04, 2), mat, v3(sx1 + 0.01, Y(0.015), z0), [0, 0, 0]);
-  // arms down the sides; forearms a little apart; hand bones scattered by the hips
-  for (const side of [1, -1]) {
-    const sh = v3(sx0 - 0.06, 0, z0 + side * 0.19), el = v3(sx0 - 0.36, 0, z0 + side * 0.21), wr = v3(sx0 - 0.6, 0, z0 + side * 0.17);
-    const put = (a, b, L, r, broken) => {
-      const mid = a.clone().add(b).multiplyScalar(0.5), ang = Math.atan2(b.z - a.z, b.x - a.x);
-      if (broken) { for (const f of [-1, 1]) { const geo = longBone(L * 0.46, r); addMesh(g, geo, mat, mid.clone().add(v3(Math.cos(ang) * f * L * 0.27, 0, Math.sin(ang) * f * L * 0.27 + rr(-0.01, 0.01))).setY(Y(r * 1.4)), [0, -ang + rr(-0.08, 0.08), Math.PI / 2]); } }
-      else addMesh(g, longBone(L, r), mat, mid.setY(Y(r * 1.4)), [0, -ang, Math.PI / 2]);
-    };
-    put(sh, el, 0.3, 0.011, rnd() < 0.3);                                         // humerus
-    put(el, wr, 0.24, 0.007, false); put(el.clone().add(v3(0, 0, side * 0.025)), wr.clone().add(v3(0, 0, side * 0.03)), 0.23, 0.006, rnd() < 0.4);   // radius, ulna
-    for (let i = 0; i < 11; i++) addMesh(g, lump(rr(0.006, 0.013), 0.005, 0.005), mat, v3(wr.x - rr(0.02, 0.12), Y(0.004), wr.z + rr(-0.05, 0.05)), [0, rr(0, 3), 0]);
-  }
-  // legs: femurs, shins; feet bones loose
-  for (const side of [1, -1]) {
-    const hip = v3(sx1 - 0.06, 0, z0 + side * 0.08), kn = v3(sx1 - 0.48, 0, z0 + side * 0.09), an = v3(sx1 - 0.86, 0, z0 + side * 0.1);
-    const put = (a, b, L, r) => { const mid = a.clone().add(b).multiplyScalar(0.5), ang = Math.atan2(b.z - a.z, b.x - a.x); addMesh(g, longBone(L, r), mat, mid.setY(Y(r * 1.4)), [0, -ang + rr(-0.03, 0.03), Math.PI / 2]); };
-    put(hip, kn, 0.44, 0.015);                                                    // femur
-    put(kn, an, 0.37, 0.012); if (rnd() < 0.6) put(kn.clone().add(v3(-0.02, 0, side * 0.03)), an.clone().add(v3(0, 0, side * 0.03)), 0.35, 0.006);   // tibia, fibula
-    addMesh(g, lump(0.022, 0.01, 0.02), mat, v3(kn.x + 0.01, Y(0.008), kn.z + side * 0.01), [0, 0, 0]);                         // kneecap
-    for (let i = 0; i < 14; i++) addMesh(g, lump(rr(0.007, 0.02), 0.007, 0.007), mat, v3(an.x - rr(0.01, 0.16), Y(0.005), an.z + side * rr(-0.02, 0.06)), [0, rr(0, 3), 0]);
-  }
-  bake(g, mat); g.visible = false; g.name = 'Remains_Skeleton';
+export function skeleton(roofPlane) {
+  const g = new THREE.Group(), mat = boneMaterial(roofPlane);
+  realBones(URL_BONES).then(b => { const m = new THREE.Mesh(b.skeleton, mat); m.castShadow = m.receiveShadow = true; g.add(m); });
+  g.visible = false; g.name = 'Remains_Skeleton';
   return g;
 }
 
@@ -165,15 +145,8 @@ export function pile(roofPlane, { hx = 5.6, y0 = 0.12, z0 = 0.0 } = {}) {
   const tex = new THREE.CanvasTexture(cv);
   const stain = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 1.68), new THREE.MeshLambertMaterial({ color: 0x0a0604, transparent: true, alphaMap: tex, opacity: 1, depthWrite: false, clippingPlanes: roofPlane ? [roofPlane] : [] }));
   stain.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); stain.position.set(hx - 0.8, y0 + 0.0015, z0); stain.renderOrder = 2; g.add(stain);
-  // a few teeth where the head was, a broken piece of the skull vault
-  for (let i = 0; i < 9; i++) { if (i === 3 || i === 6) continue; const a = -1.1 + 2.2 * i / 8 + rr(-0.12, 0.12);   // what was a row of teeth, the jaw gone
-    addMesh(g, lump(0.0045, 0.0065, 0.0042), mat, v3(hx - 0.085 + Math.cos(a) * -0.035 + rr(-0.006, 0.006), y0 + 0.005, z0 + 0.01 + Math.sin(a) * 0.035 + rr(-0.005, 0.005)), [rr(-0.9, 0.9), rr(0, 3), rr(0.8, 1.6)], TOOTH); }
-  for (let i = 0; i < 2; i++) addMesh(g, lump(0.0045, 0.006, 0.004), mat, v3(hx - 0.02 + rr(-0.03, 0.03), y0 + 0.004, z0 + rr(-0.06, 0.06)), [rr(0, 3), rr(0, 3), 1.3], TOOTH);
-  addMesh(g, rough(new THREE.SphereGeometry(0.075, 14, 8, 0, 2.2, 0, 0.7).scale(1, 0.5, 1), 0.12, 30), mat, v3(hx + 0.03, y0 - 0.012, z0 + 0.02), [0, 0.6, 0], BONE);   // a piece of the skull vault
-  // what is left of the long bones: soft brown splinters, sunk, broken in many places; crumbs everywhere along the body
-  const bits = [[hx - 0.75, 0.09, 0.42], [hx - 0.75, -0.09, 0.42], [hx - 1.15, 0.1, 0.36], [hx - 1.15, -0.1, 0.36], [hx - 0.35, 0.2, 0.28], [hx - 0.35, -0.2, 0.28]];
-  for (const [x, z, L] of bits) { const n = 2 + Math.floor(rnd() * 3); for (let k = 0; k < n; k++) { if (rnd() < 0.25) continue; const l = L / n * rr(0.5, 0.85);
-    addMesh(g, longBone(l, 0.009, 1.2), mat, v3(x + (k - n / 2) * L / n + rr(-0.02, 0.02), y0 + 0.004, z0 + z + rr(-0.015, 0.015)), [0, rr(-0.2, 0.2), Math.PI / 2], DARK); } }
+  // teeth where the head was, pieces of the skull vault, splinters of long bone: real bone, from the file
+  realBones(URL_BONES).then(b => { const m = new THREE.Mesh(b.pile, mat); m.castShadow = m.receiveShadow = true; g.add(m); });
   for (let i = 0; i < 55; i++) { const t = rnd(), w = (rnd() + rnd() - 1) * 0.16 * (1 - 0.4 * t); addMesh(g, lump(rr(0.003, 0.01), rr(0.002, 0.004), rr(0.003, 0.007)), mat, v3(hx - 0.15 - t * 1.45, y0 + 0.002, z0 + w), [0, rr(0, 3), 0], rnd() < 0.75 ? DARK : BONE); }
   bake(g, mat); g.visible = false; g.name = 'Remains_Pile';
   return g;

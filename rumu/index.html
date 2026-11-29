@@ -2835,7 +2835,8 @@ function torchByCoffin(now) {
   const gap = () => { const g = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()); return Math.min(360, Math.max(40, 180 + 60 * g)); };
   if (!coffinNear.next) coffinNear.next = now + gap();
   // the first time he climbs in, it always happens once, a second after, and long enough to see: out, back on (someone lies there), out, on
-  if (!state.sawBones && inCoffin()) { state.sawBones = true; save(); const t = now + 1.2; coffinNear.seq = [[t, false], [t + 0.12, true], [t + 0.5, false], [t + 0.66, true], [t + 0.78, false], [t + 0.86, true]]; coffinNear.from = t; coffinNear.until = t + 0.9; coffinNear.next = coffinNear.until + gap(); }
+  if (!state.bonesSeen && state.lidOpen && inCoffin() && P.feet.y < 0.4) {   // really in: lid pushed open and lying inside, not crawling over the lid
+     state.bonesSeen = true; save(); const t = now + 1.2; coffinNear.seq = [[t, false], [t + 0.12, true], [t + 0.5, false], [t + 0.66, true], [t + 0.78, false], [t + 0.86, true]]; coffinNear.from = t; coffinNear.until = t + 0.9; coffinNear.next = coffinNear.until + gap(); }
   if (near > 0.25) {
     if (now > coffinNear.next && now > coffinNear.until) { coffinNear.from = now; coffinNear.until = now + 0.25 + Math.random() * 0.5; coffinNear.next = coffinNear.until + gap(); coffinNear.flip = 0; coffinNear.seq = null; }
     if (now >= coffinNear.from && now < coffinNear.until) {
