@@ -154,7 +154,16 @@ export async function buildBricks({ scene, tombMeshes, roofPlane, texBase = 'tex
       tops.push(Send - s);
     });
     const gap = tops[0] + tops[1];
-    if (gap > 0.003) { const S = measure(halves[0]); course(r, halves[0], S, S[S.length - 1], 0, 999, Math.min(1.25, Math.max(0.08, (gap - 0.0015) / H)), pts[crown]); }   // the closing course at the crown
+    // what is left at the crown is filled up, however wide: one brick or several, cut to fit
+    if (gap > 0.002) {
+      const nC = Math.max(1, Math.round(gap / (H + 0.001))), th = gap / nC, S0 = measure(halves[0]), S1 = measure(halves[1]);
+      const e0 = S0[S0.length - 1], e1 = S1[S1.length - 1];
+      for (let i = 0; i < nC; i++) {
+        const u = (i + 0.5) * th;                        // along the arc from the left side's last course, over the crown
+        if (u <= tops[0]) course(r, halves[0], S0, e0 - tops[0] + u, 0, 1000 + i, (th - 0.0008) / H);
+        else course(r, halves[1], S1, e1 - (u - tops[0]), 1, 1000 + i, (th - 0.0008) / H);
+      }
+    }
     endRings(r);
   }
   function course(r, hp, S, s, side, k, sy = 1, crownPt = null) {
@@ -322,7 +331,7 @@ export async function buildBricks({ scene, tombMeshes, roofPlane, texBase = 'tex
   const loader = new THREE.TextureLoader();
   const load = (f, srgb) => new Promise(ok => loader.load(texBase + f, t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; ok(t); }, undefined, () => ok(null)));
   const [colT, nrmT] = await Promise.all([load('brick_col.jpg', true), load('brick_nrm.jpg', false)]);
-  const mat = new THREE.MeshLambertMaterial({ map: colT, normalMap: nrmT, normalScale: new THREE.Vector2(1.1, 1.1), clippingPlanes: roofPlane ? [roofPlane] : [] });
+  const mat = new THREE.MeshLambertMaterial({ map: colT, normalMap: nrmT, normalScale: new THREE.Vector2(1.5, 1.5), clippingPlanes: roofPlane ? [roofPlane] : [] });
   mat.onBeforeCompile = sh => {
     sh.vertexShader = 'attribute float aCell; attribute vec4 aTaper;\nvarying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -346,6 +355,25 @@ export async function buildBricks({ scene, tombMeshes, roofPlane, texBase = 'tex
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = grime(diffuseColor.rgb, vWP, normalize(vWN), 1.0);');
   };
   mat.customProgramCacheKey = () => 'bricks3';
+
+  // behind everything, 8 mm back from the brick faces, the survey drawn as more brick: wherever two bricks leave a gap, brick shows in it
+  const back = new THREE.MeshLambertMaterial({ color: 0xffffff, clippingPlanes: roofPlane ? [roofPlane] : [] });
+  back.onBeforeCompile = sh => {
+    sh.uniforms.uAtlas = { value: colT };
+    sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed -= normalize(objectNormal) * 0.008;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = 'uniform sampler2D uAtlas;\n' + GRIME_GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 Nw = normalize(vWN), aw = abs(Nw);
+      vec2 q = aw.y > 0.7 ? vWP.xz : (aw.x > 0.7 ? vWP.zy : vWP.xy);
+      vec2 cellI = floor(q / vec2(0.32, 0.05)); float h = fract(sin(dot(cellI, vec2(12.9898, 78.233))) * 43758.5453);
+      float cid = floor(h * 5.0); vec2 cellO = vec2(mod(cid, 4.0), 1.0 - floor(cid / 4.0));
+      vec2 inCell = 0.1 + 0.8 * fract(q / vec2(0.32, 0.32));
+      diffuseColor.rgb = texture2D(uAtlas, (inCell + cellO) * vec2(0.25, 0.5)).rgb * 0.7;
+      diffuseColor.rgb = grime(diffuseColor.rgb, vWP, Nw, 1.0);`);
+  };
+  back.customProgramCacheKey = () => 'brickback1';
+  for (const m of tombMeshes) if (m.userData.kind === 'masonry' && (OPEN[m.userData.name] || /Gate_Outer|RearWall_Back/.test(m.userData.name))) { m.material = back; m.receiveShadow = true; m.castShadow = false; }
 
   const meshes = [];
   for (const b of buckets.values()) {
