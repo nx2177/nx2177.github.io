@@ -43,8 +43,8 @@ function brickGeo(a, b, c, s) {
     dir.set(-Math.sign(p.x) * w(dx), -Math.sign(p.y) * w(dy), -Math.sign(p.z) * w(dz));
     if (dir.lengthSq() < 1e-8) continue;
     dir.normalize();
-    const chip = sstep(0.6, 0.85, fbm3(p.x * 26 + s, p.y * 26, p.z * 26 + s * 0.7, 3)) * Math.max(0, 1 - e2 / 0.012) * 0.0045;
-    const round = Math.pow(Math.max(0, 1 - e2 / 0.006), 2) * 0.0018;
+    const chip = sstep(0.68, 0.88, fbm3(p.x * 26 + s, p.y * 26, p.z * 26 + s * 0.7, 3)) * Math.max(0, 1 - e2 / 0.01) * 0.003;
+    const round = Math.pow(Math.max(0, 1 - e2 / 0.005), 2) * 0.0011;
     const amt = chip + round;
     pos.setXYZ(i, p.x + dir.x * amt, p.y + dir.y * amt, p.z + dir.z * amt);
   }
@@ -78,6 +78,11 @@ function offsetLine(pts, d) {   // the opening's outline pushed outward (away fr
     out.push([p[0] + m[0] * d, p[1] + m[1] * d]);
   }
   return out;
+}
+// how fast the outline turns at s (1/m): a brick there must widen by that much per metre outward to close against its neighbours
+function curvature(pts, S, s, h) {
+  const a = tangentAt(pts, S, s - h / 2, 0.006), b = tangentAt(pts, S, s + h / 2, 0.006);
+  return Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1]))) / h;
 }
 const longest = ok => {   // longest run of true in a list of samples -> [i0, i1] or null
   let best = null, i0 = -1; ok = ok.concat([false]);
@@ -117,7 +122,7 @@ export async function buildBricks({ scene, tombMeshes, roofPlane, texBase = 'tex
   const M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
   let count = 0;
   // centre: the brick's centre; x: its first axis (dims[0]); z: its third axis (dims[2]); dims: the uncut brick; sx/sy/sz: cuts
-  function add(centre, x, z, dims, { sx = 1, sy = 1, sz = 1, cells = PLAIN_CELLS, tint = 1, group = null, tilt = 0.005 } = {}) {
+  function add(centre, x, z, dims, { sx = 1, sy = 1, sz = 1, cells = PLAIN_CELLS, tint = 1, group = null, tilt = 0.003, taper = [0, 0] } = {}) {
     Z.copy(z).normalize(); X.copy(x).addScaledVector(Z, -X.dot(Z)).normalize(); Y.crossVectors(Z, X);
     M.makeBasis(X, Y, Z); q.setFromRotationMatrix(M);
     e.set(rr(-tilt, tilt), rr(-tilt, tilt), rr(-tilt, tilt)); q.multiply(new THREE.Quaternion().setFromEuler(e));
@@ -125,11 +130,11 @@ export async function buildBricks({ scene, tombMeshes, roofPlane, texBase = 'tex
     const gk = geoFor(...dims), key = `${gk}|${group || Math.floor(centre.x / 1.5)}`;
     if (!buckets.has(key)) buckets.set(key, { gk, list: [], name: group });
     const k = tint * rr(0.78, 1.06);
-    buckets.get(key).list.push({ m: M.clone(), c: [k * rr(0.97, 1.03), k, k * rr(0.95, 1.02)], cell: pick(cells) });
+    buckets.get(key).list.push({ m: M.clone(), c: [k * rr(0.97, 1.03), k, k * rr(0.95, 1.02)], cell: pick(cells), taper: [taper[0], taper[1] * sx] });
     count++;
   }
-  const GV = () => rr(0.0012, 0.0028);                                     // joints: the bricks are laid against each other
-  const proud = () => rr(0.0008, 0.0035) + (rnd() < 0.07 ? rr(0.003, 0.007) : 0);   // a little out of line (never behind the survey, or the earth would show through)
+  const GV = () => rr(0.0005, 0.0013);                                     // joints: the bricks are laid tight against each other
+  const proud = () => rr(0.0008, 0.0024) + (rnd() < 0.05 ? rr(0.002, 0.005) : 0);   // a little out of line (never behind the survey, or the earth would show through)
   const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
   // ===== long walls and vaults: courses of bricks laid lengthwise, each 16 cm deep into the wall =====
@@ -157,6 +162,7 @@ export async function buildBricks({ scene, tombMeshes, roofPlane, texBase = 'tex
     let n2 = side === 0 ? [t2[1], -t2[0]] : [-t2[1], t2[0]];        // into the room
     if (crownPt) n2 = [0, -1];
     const n = v3(0, n2[1], n2[0]);
+    const kap = crownPt ? 0 : curvature(hp, S, s, H);   // 刀形砖: each vault brick a little wider on the outside, so the courses close up tight
     const off = (k % 2) * (L / 2) + rr(-0.03, 0.03);
     let x = r.x0 - ((r.x0 * 7.31 + k * 0.137 + off) % L);
     while (x < r.x1) {
@@ -171,7 +177,7 @@ export async function buildBricks({ scene, tombMeshes, roofPlane, texBase = 'tex
         if (best[0] > 0 || best[1] < 8) { const na = a + (b - a) * best[0] / 8 + (best[0] ? 0.004 : 0), nb = a + (b - a) * best[1] / 8 - (best[1] < 8 ? 0.004 : 0); if (nb - na < 0.04) continue; a = na; b = nb; }
       }
       const c = v3((a + b) / 2, p2[1], p2[0]).addScaledVector(n, proud() - W / 2);
-      add(c, v3(1, 0, 0), n, [L, H, W], { sx: (b - a) / L, sy, cells: rnd() < 0.3 ? PATTERN_CELLS : PLAIN_CELLS });
+      add(c, v3(1, 0, 0), n, [L, H, W], { sx: (b - a) / L, sy, cells: rnd() < 0.3 ? PATTERN_CELLS : PLAIN_CELLS, taper: [kap, 0] });
     }
   }
   // where the next zone's opening is bigger, the end of this wall shows: bricks 16 cm deep fill that face beyond the courses
@@ -187,21 +193,22 @@ export async function buildBricks({ scene, tombMeshes, roofPlane, texBase = 'tex
   function rings(z, cx, depth, d0, maxRings, region, opt = {}) {
     let reached = d0;
     for (let k = 0; k < maxRings; k++) {
-      const din = d0 + k * (W + 0.0025), line = offsetLine(z.pts, din + W * 0.3), S = measure(line);
+      const din = d0 + k * (W + 0.0015), line = offsetLine(z.pts, din), S = measure(line);
       let placed = 0, s = rr(0, 0.02);
       while (s < S[S.length - 1]) {
         const gv = GV(), sc_ = s + gv + H / 2; s += gv + H;
         const p = at(line, S, sc_), t = tangentAt(line, S, sc_), m = [-t[1], t[0]];
-        const base = [p[0] - m[0] * W * 0.3, p[1] - m[1] * W * 0.3];                     // inner edge of the voussoir
+        const base = p;                                                                  // inner edge of the voussoir
+        const kap = curvature(line, S, sc_, H);                                          // 楔形砖: wider on the outside
         const ins = (u, v) => region(base[0] + m[0] * u + t[0] * v, base[1] + m[1] * u + t[1] * v);
         if (!ins(0.004, 0) || !ins(0.004, H * 0.4) || !ins(0.004, -H * 0.4)) continue;
-        let len = W; while (len > 0.035 && !(ins(len - 0.003, H * 0.4) && ins(len - 0.003, -H * 0.4) && ins(len - 0.003, 0))) len -= 0.004;
-        if (len <= 0.035) continue;
+        let len = W; while (len > 0.012 && !(ins(len - 0.002, H * 0.4) && ins(len - 0.002, -H * 0.4) && ins(len - 0.002, 0))) len -= 0.003;
+        if (len <= 0.012) continue;   // cut pieces fill the last sliver up to the vault
         const c = v3(cx, base[1] + m[1] * len / 2, base[0] + m[0] * len / 2);
-        add(c, v3(0, m[1], m[0]), v3(1, 0, 0), [W, H, depth], { sx: len / W, cells: rnd() < 0.35 ? PATTERN_CELLS : PLAIN_CELLS, tilt: 0.005, ...opt });
+        add(c, v3(0, m[1], m[0]), v3(1, 0, 0), [W, H, depth], { sx: len / W, cells: rnd() < 0.35 ? PATTERN_CELLS : PLAIN_CELLS, tilt: 0.002, taper: [0, kap], ...opt });
         placed++;
       }
-      if (placed) reached = din + W + 0.0025;
+      if (placed) reached = din + W + 0.0015;
       else if (k > 0) break;
     }
     return reached;
@@ -277,7 +284,7 @@ export async function buildBricks({ scene, tombMeshes, roofPlane, texBase = 'tex
   for (const top of herringTops) {
     const fs = floors.filter(f => Math.abs(f.top - top) < 0.004 && !/Qianshi/.test(f.name));
     const x0 = Math.min(...fs.map(f => f.x0)), x1 = Math.max(...fs.map(f => f.x1)), z0 = Math.min(...fs.map(f => f.z0)), z1 = Math.max(...fs.map(f => f.z1));
-    const k = 0.7071, U = 0.16, g = 0.0022;
+    const k = 0.7071, U = 0.16, g = 0.0012;
     const toW = (qx, qy) => [k * (qx - qy) * U, k * (qx + qy) * U];
     for (let n = -80; n <= 80; n++) for (let m = -40; m <= 40; m++) {
       const bx = n + 2 * m, by = n - 2 * m;
@@ -317,7 +324,10 @@ export async function buildBricks({ scene, tombMeshes, roofPlane, texBase = 'tex
   const [colT, nrmT] = await Promise.all([load('brick_col.jpg', true), load('brick_nrm.jpg', false)]);
   const mat = new THREE.MeshLambertMaterial({ map: colT, normalMap: nrmT, normalScale: new THREE.Vector2(1.1, 1.1), clippingPlanes: roofPlane ? [roofPlane] : [] });
   mat.onBeforeCompile = sh => {
-    sh.vertexShader = 'attribute float aCell;\nvarying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader
+    sh.vertexShader = 'attribute float aCell; attribute vec4 aTaper;\nvarying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        // wedge bricks: thicker (y) toward the outside: along -z for vault courses, along +x for voussoirs
+        transformed.y *= 1.0 + aTaper.x * (aTaper.w - transformed.z) + aTaper.y * (transformed.x + aTaper.z);`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
         vec2 cellO = vec2(mod(aCell, 4.0), 1.0 - floor(aCell / 4.0));
         #ifdef USE_MAP
@@ -335,14 +345,16 @@ export async function buildBricks({ scene, tombMeshes, roofPlane, texBase = 'tex
     sh.fragmentShader = GRIME_GLSL + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = grime(diffuseColor.rgb, vWP, normalize(vWN), 1.0);');
   };
-  mat.customProgramCacheKey = () => 'bricks2';
+  mat.customProgramCacheKey = () => 'bricks3';
 
   const meshes = [];
   for (const b of buckets.values()) {
     const im = new THREE.InstancedMesh(geos.get(b.gk).clone(), mat, b.list.length);
-    const cell = new Float32Array(b.list.length);
+    const cell = new Float32Array(b.list.length), tap = new Float32Array(b.list.length * 4), [ga, , gc] = b.gk.split('|').map(Number);
+    b.list.forEach((it, i) => tap.set([it.taper[0], it.taper[1], ga / 2, gc / 2], i * 4));
     b.list.forEach((it, i) => { im.setMatrixAt(i, it.m); im.setColorAt(i, new THREE.Color(...it.c)); cell[i] = it.cell; });
     im.geometry.setAttribute('aCell', new THREE.InstancedBufferAttribute(cell, 1));
+    im.geometry.setAttribute('aTaper', new THREE.InstancedBufferAttribute(tap, 4));
     im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
     im.castShadow = true; im.receiveShadow = true; im.name = b.name || 'Bricks'; im.userData.noCollide = true; im.userData.bricks = b.gk;
     scene.add(im); meshes.push(im);
