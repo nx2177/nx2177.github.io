@@ -512,13 +512,13 @@ const hemi = new THREE.HemisphereLight(0xcfc4b0, 0x2a241d, 0.32); scene.add(hemi
 // 11-29: a small LED hand torch, as such lights really are: neutral white (~5000 K), a bright round hotspot (~15° half angle)
 // inside a much dimmer, wide spill (~40°), falling off with distance; the beam itself shows in the dusty air (beam.js)
 // held in the right hand, a little below the eye: the beam comes in from the lower right, so its shaft shows in the air
-const LAMP_I = 1.25, LAMP_COL = 0xffe4cc, SPILL = 0.18, HAZE = 0.02;   // 11-29: dimmer, a smaller pool of light; past ~3 m it is dark
-const lamp = new THREE.SpotLight(LAMP_COL, LAMP_I, 12, 0.26, 0.6, 1.8); lamp.position.set(0.14, -0.16, -0.04);
+const LAMP_I = 1.6, LAMP_COL = 0xffe4cc, SPILL = 0.3, HAZE = 0.02;
+const lamp = new THREE.SpotLight(LAMP_COL, LAMP_I, 12, 0.3, 0.6, 1.5); lamp.position.set(0.14, -0.16, -0.04);
 camera.add(lamp); camera.add(lamp.target); lamp.target.position.set(0, 0, -1.3);
 lamp.castShadow = !SOFT_GL; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.bias = -0.0006; lamp.shadow.normalBias = 0.015; lamp.shadow.camera.near = 0.05; lamp.shadow.camera.far = 12;
-const lampSpill = new THREE.SpotLight(LAMP_COL, LAMP_I * SPILL, 10, 0.6, 0.85, 1.8); lampSpill.position.copy(lamp.position);
+const lampSpill = new THREE.SpotLight(LAMP_COL, LAMP_I * SPILL, 10, 0.72, 0.85, 1.5); lampSpill.position.copy(lamp.position);
 camera.add(lampSpill); camera.add(lampSpill.target); lampSpill.target.position.copy(lamp.target.position);
-const fill = new THREE.PointLight(0xd8946a, 0.1, 2.2, 2); camera.add(fill);   // stand-in for torchlight bouncing off the red bricks
+const fill = new THREE.PointLight(0xd8946a, 0.16, 2.6, 2); camera.add(fill);   // stand-in for torchlight bouncing off the red bricks
 const sun = new THREE.DirectionalLight(0xfff1dc, 0); sun.position.set(-3, 8, 5); scene.add(sun);
 // first person: the sealed tomb is completely dark; only the torch lights it. After the reveal the ghost sees without light,
 // in a dim warm old tone (story rule 4). Third person has site lighting.
@@ -529,7 +529,7 @@ function applyLighting() {
   hemi.intensity = tp ? 1.2 : memoryTone ? 0.85 : 0; sun.intensity = tp ? 1.4 : 0; scene.fog.far = tp ? 60 : 30;
   scene.background.setHex(tp ? 0x1a1714 : 0x000000);
   lamp.visible = lampSpill.visible = fill.visible = !tp && lampLit();
-  renderer.toneMappingExposure = memoryTone && !tp ? 1.15 : !tp && lampLit() ? 1.15 : 1.0;   // 11-29: eyes used to the dark: the spill is readable, the hotspot still bright
+  renderer.toneMappingExposure = memoryTone && !tp ? 1.15 : !tp && lampLit() ? 1.3 : 1.0;   // 11-29: eyes used to the dark: the spill is readable, the hotspot still bright
   canvas.classList.toggle('memorytone', memoryTone && !tp);
   document.getElementById('b-lamp').hidden = !state.torch || state.stage !== 'explore';
 }
