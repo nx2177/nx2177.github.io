@@ -296,7 +296,8 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
         if (!finds.length) blocks.push(() => row(tr('随葬器物'), h('span', { class: 'pen', style: 'color:#8a94b8' }, tr('（看到一件记一件）'))));
         for (let i = 0; i < finds.length; i += 6) { const chunk = finds.slice(i, i + 6);
           blocks.push(() => row(i ? '' : tr('随葬器物'), h('div', { class: 'finds' }, chunk.map(f => h('div', {}, f))))); }
-      } else blocks.push(() => row(k, h('span', { class: 'pen' }, v)));
+      } else if (m?.key) blocks.push(() => row(k, thing(h('span', { class: 'pen' }, v), 'g:' + m.key, tr('这一栏：放在旁边看'))));   // 11-30：位置方向、形制尺寸、葬具能拿去对照
+      else blocks.push(() => row(k, h('span', { class: 'pen' }, v)));
     }
     // a filled line is written in brush (with its question mark, if it rests on a guess); an empty line can be put beside something (v3.2 rule 3)
     const cell = p => {

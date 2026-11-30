@@ -1945,6 +1945,7 @@ function thingName(k) {
   if (t === 'm') return tr('记忆「') + S.MEMORIES[id]?.title + tr('」');
   if (t === 'r') return id === 'reg' ? tr('登记表') : tr('推断页');
   if (t === 'f') return tr('登记表 · ') + S.FIELD_NAME[id];
+  if (t === 'g') return tr('登记表 · ') + tr(S.REG_ROWS[id]);
   return k;
 }
 const selfify = t => !state.iAm ? t : isEN ? selfEN(t) : t.replaceAll(S.SELF[0], S.SELF[1]);
@@ -1957,6 +1958,7 @@ function pickList(tab) {
   if (tab === 'd') return [...state.deds.filter(d => !S.DEDUCTIONS[d.id].hidden).map(d => ['d:' + d.id, selfify(S.DEDUCTIONS[d.id].t), state.struck[d.id] ? tr('划掉了') : S.DEDUCTIONS[d.id].kind === 'q' ? tr('疑问') : S.DEDUCTIONS[d.id].kind === 'guess' && !state.qmark.includes(d.id) ? tr('猜测') : '']),
     ...state.memories.map(m => ['m:' + m, tr('记忆「') + S.MEMORIES[m].title + tr('」'), ''])];
   return [['r:reg', tr('登记表'), tr('上面有我写的毛笔字')], ['r:ded', tr('推断页'), ''],
+    ...Object.keys(S.REG_ROWS).map(g => ['g:' + g, tr(S.REG_ROWS[g]), tr('小肖记的')]),   // 11-30
     ...Object.keys(S.FIELD_NAME).map(f => ['f:' + f, S.FIELD_NAME[f], state.fills[f] === true ? tr('已填') : state.fills[f] ? tr('打着问号') : tr('还空着')])];
 }
 function paperOf(k) {
@@ -1978,6 +1980,10 @@ function paperOf(k) {
   } else if (t === 'f') {
     out.push(el('div', 'ttl', tr('墓葬登记表的一栏')));
     const p = el('p', 'brush'); p.textContent = state.fills[id] ? S.FIELD_NAME[id].replace('＿＿', '：' + S.FILL[id] + (state.fills[id] === 'q' ? '？' : '')) : S.FIELD_NAME[id]; out.push(p);
+  } else if (t === 'g') {   // 11-30：小肖记的一栏，圆珠笔
+    const r = S.REGISTER_FILLED.find(x => x[2]?.key === id);
+    out.push(el('div', 'ttl', tr('墓葬登记表 · ') + tr(S.REG_ROWS[id])));
+    out.push(el('p', 'pen', r ? r[1] : ''));
   } else if (id === 'reg') {
     out.push(el('div', 'ttl', tr('墓葬登记表 · 我用毛笔填上的几栏')));
     const any = S.REGISTER_FIELDS.filter(f => f.parts.some(p => p.f && state.fills[p.f]));
