@@ -441,12 +441,15 @@ if (DEV) window.__missing = missing;   // ?dev: the Chinese sentences that have 
 const SAVE_KEY = 'rumu-06NHM1-v3';   // v3: design 3.1 (thoughts, comparing, the deduction page); old saves start over
 const fresh = () => ({ v: 3, torch: false, book: false, pages: [], read: [], seen: [], clear: [], thoughtSeen: [], seepSeen: [], thoughts: [],
   deds: [], struck: {}, qmark: [], dedQ: {}, answers: {}, fills: {}, autoDone: [], memories: [], playT: 0, lastNew: 0, lastHint: 0, hintLv: {},
-  iAm: false, iAmShown: false, letter: false, ladleOut: false, lidOpen: false, stage: 'explore', cleared: false, tut: [], tutOn: false, rubbed: [] });
+  iAm: false, iAmShown: false, letter: false, ladleOut: false, lidOpen: false, stage: 'explore', cleared: false, ended: false, tut: [], tutOn: false, rubbed: [] });
 let state = fresh();
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { saved = null; }
 if (saved && saved.v === 3) { state = { ...fresh(), ...saved };
   if (!saved.v33) { state.memories = (state.memories || []).map(m => m === 'm6' ? 'm7' : m === 'm5' ? 'm6' : m); state.v33 = true; } if (!saved.tut && saved.deds?.length) { state.tut = S.TUTORIAL.map(x => x.id); } }   // older saves already know the controls
+// 11-29: a run that reached the ending stays ended — opening the game again goes straight to the archive (with 再走一遍), not back into the tomb with
+// nothing in hand. Saves from before this kept no such mark: the run had ended if he had cleared the game and written the letter on this run.
+if (saved && saved.v === 3 && !('ended' in saved) && saved.cleared && saved.letter && ['revealed', 'dawn'].includes(saved.stage)) state.ended = true;
 // v3.4 dropped the question “他自己，喜欢的是什么？”: lines a design no longer has are taken off the page
 state.deds = state.deds.filter(d => S.DEDUCTIONS[d.id]);
 // a memory that was set off but not yet shown when the game was closed: let it come again
@@ -2714,10 +2717,11 @@ function reconstructionNotes() {
     <table class="recon"><tr><th>${tr('器物')}</th><th>${tr('出土位置')}</th><th>${tr('可信程度')}</th><th>${tr('说明')}</th></tr>${rows.join('')}</table>
     <p class="src">${SOURCE_NOTE}</p></div>`;
 }
-function ending() {
+// at: 'epi' (the epilogue, as the dawn ends) | 'arch' (straight to the archive, when the game is opened again after the ending)
+function ending(at = 'epi') {
   dawnPaint = null;
   if (!state.cleared) T.track('clear', { pt: Math.round(state.playT) }); T.flush();
-  state.cleared = true; save(); cine = false; $('hud').hidden = false;
+  state.cleared = true; state.ended = true; save(); cine = false; $('hud').hidden = false;
   const el = $('ending'); el.hidden = false;
   const showEpi = () => {
     el.innerHTML = `<div class="inner"><div class="eyebrow" style="color:#7a6a50">${tr('尾声 · 小肖的笔记，新的一页')}</div><div class="page">${S.EPILOGUE.map(t => `<p class="scrawl">${t}</p>`).join('')}</div>
@@ -2736,7 +2740,7 @@ function ending() {
     $('e-again').onclick = () => { T.track('again'); T.setWhy('again'); state = { ...fresh(), cleared: true }; save(); location.reload(); };
     $('e-epi').onclick = showEpi; el.scrollTop = 0;
   };
-  showEpi();
+  if (at === 'arch') showArch(); else showEpi();
   $('fade').classList.remove('on', 'white');
 }
 
@@ -2974,10 +2978,11 @@ document.getElementById('go').onclick = async () => {
   if (!started) {
     started = true; setMode('fp');
     if (SOFT_GL && !perf.warned) { perf.warned = true; setTimeout(() => toast(S.PERF_MSG.soft, 9000), 9000); T.track('perf', { warn: 'soft', gl: GL_NAME.slice(0, 80) }); }   // after the opening captions
+    if (state.ended) { ending('arch'); return; }   // came back after the ending: the archive, with 再走一遍
     if (!state.torch && !state.book) opening();
     else if (has('leiHand') && state.stage === 'explore') finale();   // closed the game between the last comparison and the dark
   }
-  if (mode === 'fp') lockPointer();
+  if (mode === 'fp' && $('ending').hidden) lockPointer();
 };
 const restartBtn = document.getElementById('restart'); let restartArmed = false;
 restartBtn.onclick = () => {
