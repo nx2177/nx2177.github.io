@@ -1483,7 +1483,7 @@ const inspector = (() => {
     card(); requestAnimationFrame(() => lensA.resize());
     for (const id of [...tutClosed]) if (id.startsWith('op-') || id.startsWith('guide-') || id.startsWith('fig-')) tutClosed.delete(id);   // 11-29: each time a thing is taken up, its 操作 line shows again
     tutShown = null;
-    lookedAt(t.item); tipItem = t.item; figSeek(t.item); renderTut();
+    lookedAt(t.item, true); tipItem = t.item; figSeek(t.item); renderTut();
   };
   api.showImage = (it, tex) => {   // the still water in the drain
     open(); A = null; B = null;
@@ -1751,15 +1751,16 @@ function artifactVerb(a) {
 }
 
 /* ---------- 我的想法 when you first see a thing clearly, and what seeps in after a memory ---------- */
-function lookedAt(it) {
+function lookedAt(it, again = false) {   // again: taken up on its own, so its thought is said again; brought in to compare: only the first time
   if (!it || state.stage === 'dark') return;
-  if (S.THOUGHTS[S.THOUGHT_SHARE[it.id] || it.id]) sayFresh();
+  const tk0 = S.THOUGHT_SHARE[it.id] || it.id;
+  if (S.THOUGHTS[tk0] && (again || !state.thoughtSeen.includes(tk0))) sayFresh();
   const lines = [];
   if (!state.seen.includes(it.id)) { state.seen.push(it.id); notebook.invalidate(); }
   // 2.1: the first of the toilet things in the coffin, while nobody has worked out whether he was a man or a woman
   if (S.TOILETRY.includes(it.id) && !has('female') && !has('male') && state.stage === 'explore') { lines.push(S.FEMALE_GUESS); addDed('female', [], 'guess'); }
   const tk = S.THOUGHT_SHARE[it.id] || it.id; let tkNow = null; const seepNow = [];
-  if (S.THOUGHTS[tk]) { if (!state.thoughtSeen.includes(tk)) { state.thoughtSeen.push(tk); tkNow = tk; } lines.push(S.THOUGHTS[tk]); }   // 11-29: a thing's thought comes every time it is taken up
+  if (S.THOUGHTS[tk] && (again || !state.thoughtSeen.includes(tk))) { if (!state.thoughtSeen.includes(tk)) { state.thoughtSeen.push(tk); tkNow = tk; } lines.push(S.THOUGHTS[tk]); }   // 11-29: a thing's thought comes every time it is taken up
   for (const s of S.SEEP) if ((s.id === it.id || s.id === kindOf(it.id)) && state.memories.includes(s.after) && !state.seepSeen.includes(s.after + s.id)) { state.seepSeen.push(s.after + s.id); seepNow.push(s.after + s.id); lines.push({ mem: s.mem, t: s.t }); }
   save();
   if (lines.length) { const lp = lookPending = { tk: tkNow, seep: seepNow }; say(lines).then(() => { if (lookPending === lp) lookPending = null; }); }
