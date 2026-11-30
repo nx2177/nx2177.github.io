@@ -1201,7 +1201,7 @@ function renderTut() {
   if (x && x.wait && tutShown === x.id && performance.now() - tutSince > x.wait * 1000) { state.tut.push(x.id); tutLog(x.id, 'done'); save(); return renderTut(); }
   if (x && tutClosed.has(x.id)) x = null;
   if (!x) { el.hidden = true; tutShown = null; return; }
-  if (tutShown !== x.id) { tutShown = x.id; tutSince = performance.now(); $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = matchMedia('(pointer: coarse)').matches && x.touch ? x.touch : x.t; if (x.hl) highlight(x.hl); tutLog(x.id, 'show', x.t); el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
+  if (tutShown !== x.id) { tutShown = x.id; tutSince = performance.now(); $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = matchMedia('(pointer: coarse)').matches && x.touch ? x.touch : x.t; if (x.hl) highlight(x.hl); tutLog(x.id, 'show', $('tut-t').textContent); el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
   el.classList.toggle('insp', where === 'insp'); el.hidden = false;
 }
 setInterval(() => { try {
