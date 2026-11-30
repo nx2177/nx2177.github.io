@@ -187,7 +187,7 @@ export const CLUES = {
   'ge1.base': { t: '底下也有字：“口……上”。头一个字看不清了。', note: '槅底有字：“口……上”，头一个字看不清。' },
   'bo_ear.base': { t: '底下正中，一个墨写的字：“雷”。做钵的人姓雷？', note: '钵底正中墨书一字：“雷”。', then: [['guess', 'leiMaker']] },
   'bo_ear.rim': { t: '斜着交叉的细线，一圈网格纹。', note: '口沿下一圈斜网格纹。' },
-  'mingciA.ink': { t: '斜着照，字出来了：“鄱阳雷鋽再拜　问起居”。……“再拜”，是递给别人的名片。是来吊丧的客人留下的？左下角还有几个小字，太小了，看不清。', after: { read: 'pB', yes: '……这几个字的排法，和笔记里抄的那几枚名刺，好像有点像。', no: '小肖的笔记里，会不会记着这种木片？' }, note: '斜着看，墨迹显出来：“鄱阳雷鋽再拜　问起居”。', then: [['guess', 'guestCard']] },
+  'mingciA.ink': { t: '斜着照，字出来了：“鄱阳雷鋽再拜　问起居”。……“再拜”，是递给别人的名片。是来吊丧的客人留下的？左下角还有几个小字，太小了，看不清。', note: '斜着看，墨迹显出来：“鄱阳雷鋽再拜　问起居”。', then: [['guess', 'guestCard']] },
   'mingciA.zi': { t: '“字仲處”。', note: '左下角的小字：“字仲處”。', then: [['memory', 'm1']] },
   'mingciB.ink': { t: '只认得出几个字：“……再拜……弟……”。弟？谁的弟弟？', note: '斜着看，只认得出“……再拜……弟……”。' },
   'daquan.text': { t: '泥和锈抹掉了，字露了出来：“大泉當千”。', note: '钱文：“大泉當千”。' },
@@ -226,7 +226,7 @@ export const DEDUCTIONS = {
   card: { kind: 'ded', t: '名刺上写的是：鄱阳人雷鋽，字仲處' },
   noRankQ: { kind: 'q', t: '名刺上没写身份，是没有可写的吗？' },   // v3.3：标格式时“身份”那张标签没处放
   ownCard: { kind: 'ded', t: '墓里的名刺，是墓主人自己的' },
-  name: { kind: 'ded', t: '墓主人：雷鋽，字仲處，鄱阳人', fill: ['name', 'zi', 'home'] },
+  name: { kind: 'ded', t: '墓主人：雷鋽，字仲處，鄱阳人', fill: ['name'] },
   female: { kind: 'guess', t: '墓主人是女的？' },
   huzi: { kind: 'ded', t: '墓里有男人用的虎子' },
   manZan: { kind: 'ded', t: '男人也插簪' },
@@ -278,12 +278,11 @@ export const REGISTER_FIELDS = [
   { k: '年代', printed: true, parts: [{ f: 'era' }] },
   { k: '墓主性别', printed: true, parts: [{ f: 'sex' }] },
   { k: '墓主身份', printed: true, parts: [{ f: 'rank' }] },
-  { k: '墓主姓名', parts: [{ f: 'name' }, '　字：', { f: 'zi' }] },
-  { k: '籍贯', parts: [{ f: 'home' }] },
-  { k: '大钱', parts: ['下葬时，墓里的大泉當千', { f: 'coin' }] },
+  { k: '姓名籍贯', printed: true, parts: [{ f: 'name' }] },   // 11-30：姓名、字、籍贯是一道题，并成表上印好的一行，填“鄱阳人，雷鋽，字仲處”
+  { k: '大钱', parts: ['墓里的大泉當千还能用吗？', { f: 'coin' }] },   // 11-30：写成问句，玩家才知道这一栏要干嘛
   { k: '漆器', parts: ['漆器很精，像贡品？来历待查。', { f: 'lacquer' }] },
 ];
-export const FILL = { era: '西晋末到东晋初', sex: '男', rank: '一般贵族', name: '雷鋽', zi: '仲處', home: '鄱阳', coin: '早已作废', lacquer: '是别人送的' };
+export const FILL = { era: '西晋末到东晋初', sex: '男', rank: '一般贵族', name: '鄱阳人，雷鋽，字仲處', coin: '早已作废', lacquer: '是别人送的' };
 export let REG_NOTE = '下面几行是我自己加的';
 
 /* ---------------- 对照 ---------------- */
@@ -407,6 +406,9 @@ export const COMPARE = [
 export const AUTO = [
   // 11-21：不再写出推断“我想起的，是墓主人的事”（太早点破）。mine 仍然记下（不显示），记忆从此能当证据用
   { id: '1.7a', need: ['m:m1'], t: '我为什么突然想到这个……鋽儿，仲處……这个仲處是谁？名刺上写的是“鄱阳雷鋽……字仲處”，那我想起的，是雷鋽的记忆？他是谁？', then: [['ded', 'mine']] },
+  // 11-30：名刺格式的提示挪到记忆一之后：看完记忆，再读一遍名刺，才觉得排法眼熟（没读过 B 页时先问笔记里有没有，读过以后再说眼熟）
+  { id: '1.7b', need: ['m:m1', 'read:pB', '!d:card'], t: '再看一遍名刺：“鄱阳雷鋽再拜　问起居……字仲處”。这几个字的排法，和小肖笔记上抄的那几枚名刺，好像有点像。', then: [] },
+  { id: '1.7c', need: ['m:m1', '!read:pB', '!d:card'], t: '再看一遍名刺：“鄱阳雷鋽再拜　问起居……字仲處”。小肖的笔记里，会不会记着这种木片？', then: [] },
   // 11-22：看清大钱上的字时，先有一句想法（大钱这一问写在登记表上）
   { id: '4.0', need: ['clear:daquan.text', '!fill:coin'], t: '大泉當千？一个顶一千个？这么大面额的钱，下葬时还能用吗？', then: [] },
   { id: '1.10', need: ['d:xingLei', 'd:card', 'd:ownCard', '!d:name'], t: '姓雷，对上了。这座墓的主人，叫雷鋽，字仲處，鄱阳人。', then: [['ded', 'name']] },
@@ -471,10 +473,10 @@ export const TOPICS = {
   'd:mirror': [6], 'd:whoseHand': [6, 7], 'd:leiHand': [6],
   'm:m1': [1, 2], 'm:m2': [3], 'm:m3': [4, 5], 'm:m4': [5],
   'r:reg': [6], 'r:ded': [6],
-  'f:name': [1], 'f:zi': [1], 'f:home': [1], 'f:sex': [2], 'f:rank': [3], 'f:era': [4], 'f:coin': [4], 'f:lacquer': [5],
+  'f:name': [1], 'f:sex': [2], 'f:rank': [3], 'f:era': [4], 'f:coin': [4], 'f:lacquer': [5],
 };
 // 问题弄清了：这几栏都填好了（没有问号）；Q6 是推出“这是雷鋽的字”
-export const Q_DONE = { 1: ['fill:name', 'fill:zi', 'fill:home'], 2: ['fill:sex'], 3: ['fill:rank'], 4: ['fill:era', 'fill:coin'], 5: ['fill:lacquer'], 6: ['d:leiHand'], 7: ['d:apart'] };
+export const Q_DONE = { 1: ['fill:name'], 2: ['fill:sex'], 3: ['fill:rank'], 4: ['fill:era', 'fill:coin'], 5: ['fill:lacquer'], 6: ['d:leiHand'], 7: ['d:apart'] };
 export const Q_RIGHT = { 1: '这两样，都和他叫什么有关。', 2: '这两样，都和他是男是女有关。', 3: '这两样，都和他的身份有关。', 4: '这两样，都能帮着定年代。', 5: '这两样，都和那些漆器的来历有关。', 6: '这两样……都和我自己有关。', 7: '这两样，都和他自己的日子有关。' };
 export const Q_RIGHT_FIELD = { 1: '这个，和他叫什么有关。', 2: '这个，和他是男是女有关。', 3: '这个，和他的身份有关。', 4: '这个，能帮着定年代。', 5: '这个，和那些漆器的来历有关。', 6: '这个……和我自己有关。', 7: '这个，和他自己的日子有关。' };
 export let Q_SOLVED = '这件事已经弄清了。';
@@ -512,8 +514,8 @@ export const Q_MISSING = {
     { when: ['!d:writes'], t: '贴着身子放的，是什么？天天用的东西，会留下痕迹。' }],
 };
 /* 登记表的空栏也能拿去对照（v3.2 规则三）。键：f:栏 */
-export const FIELD_NAME = { name: '墓主姓名＿＿', zi: '字＿＿', home: '籍贯＿＿', sex: '墓主性别＿＿', rank: '墓主身份＿＿', era: '年代＿＿', coin: '大钱＿＿', lacquer: '漆器来历＿＿' };
-export const FIELD_FAIL = { name: '从这上面，看不出他叫什么。', zi: '从这上面，看不出他叫什么。', home: '从这上面，看不出他叫什么。', sex: '从这上面，看不出是男是女。',
+export const FIELD_NAME = { name: '姓名籍贯＿＿', sex: '墓主性别＿＿', rank: '墓主身份＿＿', era: '年代＿＿', coin: '大钱＿＿', lacquer: '漆器来历＿＿' };
+export const FIELD_FAIL = { name: '从这上面，看不出他叫什么。', sex: '从这上面，看不出是男是女。',
   rank: '从这上面，看不出他是什么身份。', era: '这个定不了年代。', coin: '这和大钱说不到一块去。', lacquer: '这说明不了漆器是哪来的。' };
 export let FIELD_DONE = '这一栏已经填上了。';
 export let SLIP_DED = '推断页记下了：';   // 只写进推断页、不填表时，右下角的一小条

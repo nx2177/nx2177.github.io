@@ -1,5 +1,12 @@
 // 英文版：中文原句 → 英文。由 i18n 的翻译表生成；改英文直接改这里就行（键必须和中文原句一字不差）。
 export const EN = {
+"姓名籍贯": "Name and home",
+"墓里的大泉當千还能用吗？": "Were the Daquan Dangqian coins in the tomb still good?",
+"鄱阳人，雷鋽，字仲處": "Lei Zhuo of Poyang, styled Zhongchu",
+"姓名籍贯＿＿": "Name and home ＿＿",
+"再看一遍名刺：“鄱阳雷鋽再拜　问起居……字仲處”。这几个字的排法，和小肖笔记上抄的那几枚名刺，好像有点像。": "I read the name card once more: \"Lei Zhuo of Poyang bows twice — asks after your health... styled Zhongchu\". The way these words are laid out looks a bit like the name cards Xiao copied into his notes.",
+"再看一遍名刺：“鄱阳雷鋽再拜　问起居……字仲處”。小肖的笔记里，会不会记着这种木片？": "I read the name card once more: \"Lei Zhuo of Poyang bows twice — asks after your health... styled Zhongchu\". Did Xiao note down anything about wooden slips like this?",
+
 "登记表上空着的一栏也能点：点一下亮着的「墓主姓名」，拿它和别的东西放在一起看看": "The empty lines of the register can be picked too: click the lit \"Name of the deceased\" and put it next to something",
 "再挑一件你觉得和它有关的东西：耳杯、名刺、青瓷钵都行": "Now pick something you think has to do with it: the ear cup, a name card or a celadon bowl",
 "再挑一件看过的东西试试": "Now pick something you have looked at",
