@@ -2,7 +2,7 @@
 // 纯 DOM，不依赖 three.js。游戏状态放在外面传进来的 state 里，方便存档。
 // 本子里不出滚动条：每一部分拆成一块一块，按页面大小排版，放不下就翻到下一页（设计 v3.1，笔记本加宽、不滚动）。
 import { tr, trSvg, isEN, selfEN } from './lang.js';
-import { PAGES, PAGE_BY_ID, REGISTER_FILLED, REGISTER_FIELDS, FILL, REG_NOTE, DEDUCTIONS, DED_HEAD, FILLED_STAMP, MEMORIES, LETTER, SHORT, SELF } from './story.js';
+import { PAGES, PAGE_BY_ID, REGISTER_FILLED, REGISTER_FIELDS, FILL, FILL_HAND, REG_NOTE, DEDUCTIONS, DED_HEAD, FILLED_STAMP, MEMORIES, LETTER, SHORT, SELF } from './story.js';
 import TYPOLOGY from './typology.js';
 
 const CSS = `
@@ -34,6 +34,7 @@ html[lang="en"] .rrow { grid-template-columns: 104px 1fr; } html[lang="en"] .rro
 .rrow .finds { font: 16px/1.5 var(--font-pen); color: var(--ink-pen); display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
 .rrow .blankline { display: inline-block; min-width: 5em; border-bottom: 1.2px solid #6e604c; height: 1.1em; vertical-align: bottom; }
 .rrow .fillv { font: 23px/1.2 var(--font-brush); color: #120e0a; padding: 0 4px; }
+.rrow .fillv.lishu { font-family: "LeiLishu", var(--font-brush); }   /* 12-01：雷的毛笔字 */
 .mudph { display: inline-block; height: 1em; }
 .mudlayer { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; overflow: visible; }
 .datemud { position: relative; height: 32px; }
@@ -309,7 +310,7 @@ export function createNotebook({ state, save, getArtifact, nameOf = k => k, onOp
     // a filled line is written in brush (with its question mark, if it rests on a guess); an empty line can be put beside something (v3.2 rule 3)
     const cell = p => {
       if (!state.fills[p.f] || hiding.has(p.f)) { const b = h('span', { class: 'blankline', 'data-fill': p.f }); return hiding.has(p.f) ? b : thing(b, 'f:' + p.f, tr('这一栏：放在旁边看')); }
-      return h('span', { class: 'fillv', 'data-fill': p.f }, FILL[p.f], state.fills[p.f] === 'q' || unq.has(p.f) ? h('span', { class: 'qm' }, '？') : null);
+      return h('span', { class: isEN ? 'fillv' : 'fillv lishu', 'data-fill': p.f }, isEN ? FILL[p.f] : FILL_HAND[p.f], state.fills[p.f] === 'q' || unq.has(p.f) ? h('span', { class: 'qm' }, '？') : null);
     };
     const field = f => { const b = () => row(f.k, h('span', {}, f.parts.map(p => typeof p === 'string' ? h('span', { class: 'pen' }, p) : cell(p))), f.printed ? '' : 'added');
       b.fields = f.parts.filter(p => p.f).map(p => p.f); blocks.push(b); };
@@ -647,8 +648,8 @@ export function createNotebook({ state, save, getArtifact, nameOf = k => k, onOp
         else for (const f of fields) {
           hiding.delete(f);
           const blank = spread.querySelector(`[data-fill="${f}"]`); if (!blank) continue;
-          const span = h('span', { class: 'fillv', 'data-fill': f }); blank.replaceWith(span);   // English: a word at a time
-          for (const ch of (isEN ? FILL[f].split(/(?<= )/) : FILL[f])) { span.append(h('span', { class: 'ch' }, ch)); sfx('brush'); await new Promise(r => setTimeout(r, 400)); }
+          const span = h('span', { class: isEN ? 'fillv' : 'fillv lishu', 'data-fill': f }); blank.replaceWith(span);   // English: a word at a time
+          for (const ch of (isEN ? FILL[f].split(/(?<= )/) : FILL_HAND[f])) { span.append(h('span', { class: 'ch' }, ch)); sfx('brush'); await new Promise(r => setTimeout(r, 400)); }
           if (state.fills[f] === 'q') { span.append(h('span', { class: 'qm ch' }, '？')); await new Promise(r => setTimeout(r, 400)); }
           await new Promise(r => setTimeout(r, 250));
         }

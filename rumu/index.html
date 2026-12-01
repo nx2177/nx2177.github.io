@@ -126,6 +126,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outl
 .paper .pen { font: 18px/1.6 var(--font-kai); color: #23306e; }
 .paper .slip { font: 600 16px var(--font-display); letter-spacing: .06em; padding-left: 1em; }
 .paper .brush { font: 22px/1.5 var(--font-brush); color: #120e0a; }
+.lishu, .paper .brush.lishu, .paper .brush .lishu { font-family: "LeiLishu", var(--font-brush); }   /* 12-01：雷的字 */
+@font-face { font-family: "LeiLishu"; src: url("fonts/lei-lishu.woff2") format("woff2"); font-display: block; }
 .paper .brush.sm { font-size: 18px; }
 .paper .ttl { font: 600 13px var(--font-body); color: #7a6a50; margin-bottom: 6px; letter-spacing: .06em; }
 .paper img { width: 100%; display: block; margin-bottom: 8px; }
@@ -427,7 +429,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
-import { buildArtifacts, SOURCE_NOTE, BRUSH, cardPicture, cardLayout, CARD_H } from './artifacts.js';
+import { buildArtifacts, SOURCE_NOTE, BRUSH, LISHU, cardPicture, cardLayout, CARD_H } from './artifacts.js';
 import * as S from './story.js';
 import { LANG, isEN, tr, trSvg, selfEN, gloss, setLang, missing, zh } from './lang.js';
 import { kindOf } from './story.js';
@@ -2000,7 +2002,7 @@ function paperOf(k) {
     m.p.forEach(x => { const p = el('p', 'memp'); p.textContent = x; out.push(p); });
   } else if (t === 'f') {
     out.push(el('div', 'ttl', tr('墓葬登记表的一栏')));
-    const p = el('p', 'brush'); p.textContent = state.fills[id] ? S.FIELD_NAME[id].replace('＿＿', '：' + S.FILL[id] + (state.fills[id] === 'q' ? '？' : '')) : S.FIELD_NAME[id]; out.push(p);
+    const p = el('p', 'brush'); if (state.fills[id]) { p.textContent = S.FIELD_NAME[id].replace('＿＿', '：'); p.append(el('span', 'lishu', fillHand(id) + (state.fills[id] === 'q' ? '？' : ''))); } else p.textContent = S.FIELD_NAME[id]; out.push(p);
   } else if (t === 'g') {   // 11-30：小肖记的一栏，圆珠笔
     const r = S.REGISTER_FILLED.find(x => x[2]?.key === id);
     out.push(el('div', 'ttl', tr('墓葬登记表 · ') + tr(S.REG_ROWS[id])));
@@ -2010,7 +2012,7 @@ function paperOf(k) {
     const any = S.REGISTER_FIELDS.filter(f => f.parts.some(p => p.f && state.fills[p.f]));
     if (!any.length) out.push(el('p', 'pen', tr('（还没有一栏是我填的）')));
     for (const f of any) { const p = el('p', ''); p.append(el('span', 'pen', f.k + '：'));
-      for (const x of f.parts) { if (typeof x === 'string') p.append(el('span', 'pen', x)); else { const s = el('span', 'brush'); s.textContent = state.fills[x.f] ? S.FILL[x.f] : '＿＿'; p.append(s); } }
+      for (const x of f.parts) { if (typeof x === 'string') p.append(el('span', 'pen', x)); else { const s = el('span', state.fills[x.f] ? 'brush lishu' : 'brush'); s.textContent = state.fills[x.f] ? fillHand(x.f) : '＿＿'; p.append(s); } }
       out.push(p); }
   } else {
     out.push(el('div', 'ttl', tr('推断页')));
@@ -2018,6 +2020,8 @@ function paperOf(k) {
   }
   return out;
 }
+// 12-01：登记表上雷的毛笔字（繁体隶书；英文版照旧）
+function fillHand(f) { return isEN ? S.FILL[f] : S.FILL_HAND[f]; }
 function rowDone(row) {
   const outs = (row.then || []).filter(([k]) => ['ded', 'guess', 'q', 'memory'].includes(k));
   return outs.length > 0 && outs.every(([k, a]) => k === 'memory' ? state.memories.includes(a) : has(a));
@@ -2996,7 +3000,7 @@ loadModel().then(gltf => {
   return buildBricks({ scene, tombMeshes, roofPlane }).then(b => { bricks = b; if (DEV) window.__bricks = b; return gltf; });
 }).then(gltf => {
   const fontReady = document.fonts ? Promise.race([Promise.all([document.fonts.load('600 64px "Noto Serif SC"', '鄱陽雷鋽再拜問起居字仲處弟黃得章上大泉當千五銖□…'),
-    document.fonts.load('64px ' + BRUSH, '弟子雷鋽再拜問起居鄱陽鄱阳字仲處雷')]), new Promise(r => setTimeout(r, 4000))]) : Promise.resolve();
+    document.fonts.load('64px ' + BRUSH, '雷'), document.fonts.load('64px ' + LISHU, '弟雷鋽再拜問起居鄱陽字仲處')]), new Promise(r => setTimeout(r, 4000))]) : Promise.resolve();
   return fontReady.catch(() => {}).then(() => {
     artifacts = buildArtifacts(scene, [roofPlane]);
     // a thing goes by its real name once the player knows what it is (the slips are just “木片” until 1.8; the coin is “铜钱” until its legend is read)

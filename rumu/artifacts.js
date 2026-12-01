@@ -225,6 +225,8 @@ function yantai() {        // 漆砚台 (photo 3.jpg): rectangular inkstone boar
 // One font stack for everything written with a brush: the ink on the name cards, the player's writing on the register and
 // the deduction page. The overlay of 6.2 needs the two to be the same glyphs (design §七.6). index.html sets --font-kai from this.
 export const BRUSH = '"KaiTi", "STKaiti", "Kaiti SC", "Kaiti TC", "BiauKai", "AR PL UKai CN", "Ma Shan Zheng", serif';
+// 12-01：雷亲手写的字（两张名刺、登记表上的毛笔字）用隶书，和小肖的楷书分开。LeiLishu 是从青柳隶书截出来的几十个字，见 fonts/README.md
+export const LISHU = '"LeiLishu", ' + BRUSH;
 // The ink on a card, laid along the card (canvas 1024 × 132; x runs from the top of the card down, +y is the reader's left).
 // Each glyph: { ch, x (start along), y (centre across), size, a (alpha) }.
 export const CARD_W = 1024, CARD_H = 132;
@@ -240,7 +242,7 @@ export function cardLayout(mode) {
 }
 export function drawGlyphs(g, glyphs, color = [18, 12, 8], alpha = 0.86) {
   g.save(); g.textBaseline = 'middle'; g.textAlign = 'center';
-  for (const q of glyphs) { g.fillStyle = `rgba(${color.join(',')},${(alpha * q.a).toFixed(3)})`; g.font = `${q.size}px ${BRUSH}`;
+  for (const q of glyphs) { g.fillStyle = `rgba(${color.join(',')},${(alpha * q.a).toFixed(3)})`; g.font = `${q.size}px ${LISHU}`;
     g.save(); g.translate(q.x + q.size / 2, q.y); g.rotate(-Math.PI / 2); g.fillText(q.ch, 0, 0); g.restore(); }
   g.restore();
 }

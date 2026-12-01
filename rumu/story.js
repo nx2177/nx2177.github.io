@@ -278,6 +278,8 @@ export const REGISTER_FIELDS = [
   { k: '大钱', parts: ['墓里的大泉當千还能用吗？', { f: 'coin' }] },   // 11-30：写成问句，玩家才知道这一栏要干嘛
   { k: '漆器', parts: ['漆器很精，像贡品？来历待查。', { f: 'lacquer' }] },
 ];
+// 12-01：登记表上这几栏是雷的毛笔字 —— 中文版写繁体、用隶书（他是晋朝人）。英文版照旧用 FILL
+export const FILL_HAND = { era: '西晉末到東晉初', sex: '男', rank: '一般貴族', name: '鄱陽人，雷鋽，字仲處', coin: '早已作廢', lacquer: '是別人送的' };
 export const FILL = { era: '西晋末到东晋初', sex: '男', rank: '一般贵族', name: '鄱阳人，雷鋽，字仲處', coin: '早已作废', lacquer: '是别人送的' };
 export let REG_NOTE = '下面几行是我自己加的';
 // 登记表上小肖记的、能拿去对照的三栏。键 g:x；名字用在对照列表和并排的纸上
