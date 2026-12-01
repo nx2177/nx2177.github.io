@@ -161,6 +161,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outl
 .picker .pl button { text-align: left; font: 15px var(--font-kai); color: #2c241a; background: none; border: 0; padding: 7px 10px; cursor: pointer; }
 .picker .pl button:hover, .picker .pl button:focus-visible { background: rgba(224,162,74,.28); }
 .picker .pl small { font: 11px var(--font-body); color: #8a7a5e; margin-left: 6px; }
+.picker .pl .did { float: right; font: 11px var(--font-body); color: #8a7a5e; border: 1px solid #c9b98f; border-radius: 3px; padding: 0 5px; margin-top: 2px; }   /* 11-30 */
 .picker .pl .none { color: #8a7a5e; font-size: 13px; padding: 12px; }
 .picker .px { font: 13px var(--font-body); background: #4a3a28; color: #f4ecda; border: 0; padding: 9px; cursor: pointer; }
 .lens { position: relative; width: min(440px, 86vw, 72vh); aspect-ratio: 1; border-radius: 50%; overflow: hidden; flex: none;
@@ -461,7 +462,7 @@ if (DEV) window.__missing = missing;   // ?dev: the Chinese sentences that have 
 
 /* ---------- game state (saved in localStorage) ---------- */
 const SAVE_KEY = 'rumu-06NHM1-v3';   // v3: design 3.1 (thoughts, comparing, the deduction page); old saves start over
-const fresh = () => ({ v: 3, torch: false, book: false, pages: [], read: [], seen: [], clear: [], thoughtSeen: [], seepSeen: [], thoughts: [],
+const fresh = () => ({ v: 3, torch: false, book: false, pages: [], read: [], seen: [], clear: [], thoughtSeen: [], seepSeen: [], thoughts: [], cmpLog: [],
   deds: [], struck: {}, qmark: [], dedQ: {}, answers: {}, fills: {}, autoDone: [], memories: [], playT: 0, lastNew: 0, lastHint: 0, hintLv: {},
   iAm: false, iAmShown: false, letter: false, ladleOut: false, lidOpen: false, stage: 'explore', cleared: false, ended: false, tut: [], tutOn: false, rubbed: [] });
 let state = fresh();
@@ -1565,6 +1566,7 @@ const inspector = (() => {
     const pl = el.children[1];
     if (!items.length) pl.append(Object.assign(document.createElement('div'), { className: 'none', textContent: ptab === 'a' ? tr('还没有仔细看过别的器物。') : ptab === 'd' ? tr('推断页上还什么也没有。') : tr('这里还没有东西。') }));
     for (const [k, name, sub] of items) { const b = document.createElement('button'); b.textContent = name; if (sub) b.append(Object.assign(document.createElement('small'), { textContent: sub }));
+      if (A && comparedWith(A, k)) b.append(Object.assign(document.createElement('span'), { className: 'did', textContent: tr('比过') }));   // 11-30
       if ((regPick && S.REG_GUIDE.items.some(i => k === 'a:' + i)) || (k === 'n:pH' && guideOn()) || (figTarget && k === 'a:' + figTarget.id) || (figNote && k === 'n:pF')) { b.classList.add('hl-on'); requestAnimationFrame(() => b.scrollIntoView({ block: 'nearest' })); }   // a guide: this one
       b.onclick = () => api.setB(k); pl.append(b); }
     renderTut();
@@ -1725,8 +1727,8 @@ function getArtifact(id) { const it = itemOf(id); return it ? { name: it.name, r
 let bookLinesPending = false, notebook = null, pickThought = null;
 // play data for the notebook: when it opened, the pages in view since when, how many views this time
 let nbT0 = 0, nbView = null, nbPages = 0;
-const pageName = id => ({ reg: '登记表', ded: '推断', mem: '想起的事' })[id] || zh(S.PAGE_BY_ID[id]?.title || id);
-notebook = createNotebook({ state, save, getArtifact, sfx,
+const pageName = id => ({ reg: '登记表', ded: '推断', mem: '想起的事', cmps: '比过的' })[id] || zh(S.PAGE_BY_ID[id]?.title || id);
+notebook = createNotebook({ state, save, getArtifact, sfx, nameOf: k => thingName(k),
   onCompare: key => { tutDid('nbpick'); if (state.figGuide === 'book' && key === 'n:pF') { state.figGuide = 'pick'; notebook.hlKey = null; save(); }
     if (state.regGuide === 'book' && key === 'f:name') { state.regGuide = 'pick'; notebook.hlKey = null; save(); }
     T.track('take', { k: key, nm: zh(thingName(key)) }); notebook.close(); inspector.compareFrom(key, () => notebook.open(undefined, 'back')); },
@@ -2022,12 +2024,22 @@ function rowDone(row) {
 }
 // every comparison the player makes is logged with what came of it (quiet re-checks are not the player's doing)
 function runCompare(A, B, quiet) {
-  lastSaid = '';
+  lastSaid = ''; const dedsBefore = state.deds.map(d => d.id);
   const r = runCompare0(A, B, quiet);
   if (!quiet && state.regGuide === 'pick' && [A, B].includes('f:name')) {   // 11-29: the register guide ends with what it was for
     state.regGuide = 'done'; regPick = false; if (!state.tut.includes('guide-reg')) { state.tut.push('guide-reg'); tutLog('guide-reg', 'done'); } save(); say([S.REG_GUIDE.end]); renderTut(); }
-  if (!quiet) { const d = { a: A, b: B, an: zh(thingName(A)), bn: zh(thingName(B)), r }; T.track('cmp', { ...d, line: lastSaid }); recentCmp.push(d); if (recentCmp.length > 5) recentCmp.shift(); }
+  if (!quiet) { const d = { a: A, b: B, an: zh(thingName(A)), bn: zh(thingName(B)), r }; T.track('cmp', { ...d, line: lastSaid }); recentCmp.push(d); if (recentCmp.length > 5) recentCmp.shift(); logCmp(A, B, r, dedsBefore); }
 }
+// 11-30（顺子）：笔记本“比过的”一页 —— 比过什么、当时想到什么。同一对合成一条（次数 n），挪到最新
+const pairKey = (a, b) => [a, b].sort().join('|');
+function logCmp(A, B, r, before) {
+  state.cmpLog ||= [];
+  const k = pairKey(A, B), i = state.cmpLog.findIndex(x => pairKey(x.a, x.b) === k), old = i >= 0 ? state.cmpLog.splice(i, 1)[0] : null;
+  const got = state.deds.map(d => d.id).filter(id => !before.includes(id));
+  const e = { a: A, b: B, t: lastSaid || old?.t || '', r, n: (old?.n || 0) + 1, d: got.length ? got : (old?.d || []) };
+  state.cmpLog.push(e); save(); notebook?.refresh?.();
+}
+const comparedWith = (A, k) => (state.cmpLog || []).some(x => pairKey(x.a, x.b) === pairKey(A, k));
 const recentCmp = [];
 function runCompare0(A, B, quiet) {
   if (!quiet) { tutDid('compare'); sayFresh(); }

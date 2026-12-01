@@ -95,6 +95,13 @@ html[lang="en"] .rrow { grid-template-columns: 104px 1fr; } html[lang="en"] .rro
 .page .pen { color: #23306e; }
 
 /* thoughts */
+.cmpl { padding: 5px 0 6px; border-bottom: 1px dotted rgba(110,96,76,.35); }
+.cmpl .pr { font: 13px/1.5 var(--font-body); color: #6b5a40; }
+.cmpl .pr .by { color: #a08c6a; } .cmpl .pr .n { color: #a08c6a; font-size: 12px; }
+.cmpl .ln { font: 15px/1.55 var(--font-display); color: #2c241a; }
+.cmpl.no .ln { color: #8a7a62; }
+.cmpl.ok .ln { font-weight: 700; }
+.cmpl .to { font: 17px/1.5 var(--font-brush); color: #120e0a; }
 .th { font: 15px/1.6 var(--font-display); color: #2c241a; padding: 3px 0; border-bottom: 1px dotted rgba(110,96,76,.3); }
 .th .m { font-family: var(--font-brush); color: #7a4a14; }
 
@@ -199,7 +206,7 @@ const h = (tag, attrs = {}, ...kids) => {
 const thing = (el, key, title = tr('放在旁边看')) => { el.dataset.thing = key; el.tabIndex = 0; el.title = title; return el; };
 
 // onView(pages, how): play data — the pages in view each time they change while the book is open ([{ id: section id, part: its n-th page }], how it got there)
-export function createNotebook({ state, save, getArtifact, onOpenChange, onCompare, memoryPicture, replayMemory, onView = () => {}, sfx = () => {} }) {
+export function createNotebook({ state, save, getArtifact, nameOf = k => k, onOpenChange, onCompare, memoryPicture, replayMemory, onView = () => {}, sfx = () => {} }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const root = h('div', { class: 'nb', hidden: true, role: 'dialog', 'aria-label': tr('笔记本') });
   const bar = h('div', { class: 'nb-bar' }, h('span', { class: 'tip' }, tr('点一条推断、一段记忆、登记表或笔记里的一条，可以拿去和别的东西放在一起看。')),
@@ -369,9 +376,23 @@ export function createNotebook({ state, save, getArtifact, onOpenChange, onCompa
     return { id: 'thoughts', sticky: tr('想法'), cls: 'log', blocks: state.thoughts.map(x => () => h('div', { class: 'th' }, x.mem ? h('span', { class: 'm' }, tr(x.mem) + '　') : null, tr(x.t))),
       head: cont => h('div', { class: 'dedh', style: 'font-size:20px' }, tr('想法') + (cont ? tr('（续）') : '')) };
   }
+  // 11-30（顺子）：比过的 —— 拿什么和什么比过、当时想到什么。最新的在最前；同一对合成一条
+  function cmpSection() {
+    const log = (state.cmpLog || []).slice().reverse();
+    const blocks = log.length ? log.map(x => () => {
+      const ok = x.d?.length > 0;
+      return h('div', { class: 'cmpl' + (ok ? ' ok' : x.r === 'fail' || x.r === 'field' ? ' no' : '') },
+        h('div', { class: 'pr' }, nameOf(x.a), h('span', { class: 'by' }, ' × '), nameOf(x.b), x.n > 1 ? h('span', { class: 'n' }, isEN ? ` (${x.n} times)` : `（${x.n}次）`) : null),
+        x.t ? h('div', { class: 'ln' }, selfText(tr(x.t))) : null,
+        ...(ok ? x.d.filter(id => DEDUCTIONS[id]).map(id => h('div', { class: 'to' }, '→ ' + selfText(DEDUCTIONS[id].t))) : []));
+    }) : [() => h('div', { class: 'empty-msg' }, tr('还没比过什么。'))];
+    return { id: 'cmps', sticky: tr('比过的'), cls: 'log', blocks,
+      head: cont => h('div', { class: 'dedh', style: 'font-size:20px' }, tr('比过的') + (cont ? tr('（续）') : '')) };
+  }
   function sections() {
     const S = [regSection(), dedSection(), memSection()];
     for (const p of PAGES) if (state.pages.includes(p.id)) S.push(noteSection(p));
+    if (state.book) S.push(cmpSection());
     S.push(thoughtSection());
     return S.filter(Boolean);
   }
