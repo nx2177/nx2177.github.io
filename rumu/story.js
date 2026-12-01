@@ -302,7 +302,6 @@ export const COMPARE = [
   { a: 'a:bo_ear', b: 'n:pA', clear: ['bo_ear.base'], t: '只有一个字，没有“上”。不是工匠留的，是主人的姓。', then: [['ded', 'xingLei'], ['strike', 'leiMaker']] },
   { a: 'a:mingciA', b: 'n:pB.format', clear: ['mingciA.ink', 'mingciA.zi'], op: 'format', t: '开头是郡名：鄱阳。接着是名字：雷鋽。左下角小字是字：仲處。', t2: '格式里，郡名后面该写身份。他的名刺上，郡名后面直接就是名字……身份那一格，是空的。', then: [['ded', 'card'], ['q', 'noRankQ']] },
   // 记忆一里叫的“仲處”，就是名刺上的字（1.7a 已经自动想过，再比只说“刚才想过了”）
-  { a: 'a:mingciA', b: 'm:m1', clear: ['mingciA.zi'], t: '我为什么突然想到这个……鋽儿，仲處……这个仲處是谁？名刺上写的是“鄱阳雷鋽……字仲處”，那我想起的，是雷鋽的记忆？他是谁？', then: [['ded', 'mine']] },
   { a: 'a:mingciA', b: 'n:pB.gao', clear: ['mingciA.ink'], t: '高荣墓里出了二十一枚，写的全是高荣自己。不是客人留的。墓里的名刺，是墓主人自己的。', then: [['ded', 'ownCard'], ['strike', 'guestCard']] },
   { a: 'd:ownCard', b: 'd:card', t: '名刺是他自己的，上面写着：鄱阳人雷鋽，字仲處。这座墓的主人，叫雷鋽。', then: [['ded', 'name']] },
   { a: 'd:ownCard', b: 'a:mingciA', need: ['d:card'], t: '名刺是他自己的，上面写着：鄱阳人雷鋽，字仲處。这座墓的主人，叫雷鋽。', then: [['ded', 'name']] },
@@ -354,7 +353,6 @@ export const COMPARE = [
   { a: 'a:lian', b: 'a:erbei', near: true, t: '一样的好漆。耳杯上那个“上”字……是什么意思？' },
   { a: 'a:yantai', b: 'a:erbei', near: true, t: '一样的好漆。耳杯上那个“上”字……是什么意思？' },
   { a: 'd:fine', b: 'd:noOffice', t: '一个没做过官的人，家里的田一年卖一块，哪来贡品一样的漆器？……是别人送的。', then: [['ded', 'gift'], ['memory', 'm4']] },
-  { a: 'd:fine', b: 'm:m3', t: '一个没做过官的人，家里的田一年卖一块，哪来贡品一样的漆器？……是别人送的。', then: [['ded', 'gift'], ['memory', 'm4']] },
   { a: 'd:fine', b: 'd:noble', t: '一个没做过官的人，家里的田一年卖一块，哪来贡品一样的漆器？……是别人送的。', then: [['ded', 'gift'], ['memory', 'm4']] },
 
   // ⑦ 他自己（v3.3：通关必需）
@@ -471,7 +469,8 @@ export const TOPICS = {
   'd:wu': [4], 'd:hu': [4], 'd:jar': [4], 'd:deco': [4], 'd:era': [4], 'd:coinDead': [4, 5],
   'd:fine': [5], 'd:gift': [5],
   'd:mirror': [6], 'd:whoseHand': [6, 7], 'd:leiHand': [6],
-  'm:m1': [1, 2], 'm:m2': [3], 'm:m3': [4, 5], 'm:m4': [5],
+  // 12-01：记忆不能拿去比（不知道是谁的，当不得证据），不再标问题
+ 
   'r:reg': [6], 'r:ded': [6],
   'g:shape': [3], 'g:coffin': [3],   // 11-30：登记表上能点的两栏；g:place 和什么都无关
   'f:name': [1], 'f:sex': [2], 'f:rank': [3], 'f:era': [4], 'f:coin': [4], 'f:lacquer': [5],
@@ -520,6 +519,8 @@ export let SLIP_DED = '推断页记下了：';   // 只写进推断页、不填�
 export let SLIP_STRIKE = '划掉了：';
 export let COMPARE_AGAIN = '这个刚才想过了。';
 export let COMPARE_NOTES = '两页笔记放在一起，看不出什么。得拿墓里的东西来比。';
+// 12-01：日记只用来和登记表、推断页比笔迹；拿去比别的，一句话让玩家早点放弃
+export let DIARY_NOT = '这是小肖自己的事，和墓里的东西说不到一块去。';
 export let MEMORY_NOT_EVIDENCE = '这只是我脑子里冒出来的东西，当不得证据。';
 
 /* ---------------- 有操作的对照 ---------------- */
@@ -766,7 +767,7 @@ export const GUIDE = {
           '推断和笔记本里的一条：已经得出的推断，还能拿去和笔记、登记表、想起的事比，推出新的结论，反过来也一样。',
           '登记表上空着的栏，也能拿去和任何东西比。'] },
         { h: '怎么比：', items: [
-          '手上拿着器物时：在放大镜里点“放在旁边…”，从列表里挑另一样。列表分四类：器物、笔记、推断和记忆、登记表。',
+          '手上拿着器物时：在放大镜里点“放在旁边…”，从列表里挑另一样。列表分四类：器物、笔记、推断、登记表。',
           '在笔记本里：点任何一条（笔记里的条目、一条推断、登记表上的一栏、想起的事），再从列表里挑另一样。',
           '两样会并排摆着，想法会说出你从中看出了什么。对不上，它也会直说。'] },
       ] },
@@ -842,7 +843,7 @@ export const FIG_GUIDE = {
   find: '图上画的别的东西，墓里还有没有？去找找。',
 };
 // 笔记本打开时，上方那句提示在玩家第一次从本子里点出一条之前一直亮着
-export let NB_PICK_TIP = '笔记本里的每一条都能点：点推断、记忆、登记表或笔记里的一条，就能拿去和器物放在一起比。';
+export let NB_PICK_TIP = '笔记本里的每一条都能点：点推断、登记表或笔记里的一条，就能拿去和器物放在一起比。';
 export let TUT_LABEL = '操作';
 // 想法框右下角的小字：点一下才出下一句
 export let SAY_MORE = '点一下继续 ▸';
@@ -876,7 +877,7 @@ if (isEN) {
   deepTr([GUIDE, OP_TIPS, COMPARE_GUIDE, FIG_GUIDE, REG_GUIDE, PERF_MSG, AFTER_REVEAL_LINES, ARCHIVE, AUTO, CARD_DONE, CARD_LET_GO, CLUES, COMPARE, COMPARE_FAIL, DARK_LINES, DAWN, DEDUCTIONS, EPILOGUE, FADE_LINES, FICTION_NOTE, FIELD_FAIL, FIELD_NAME, FILL, HINTS, KNOWN_NAME, LETTER, LOOSE_PAGES, MEMORIES, MOVE_MSG, NOTEBOOK_LINES, NOT_CLEAR_CLUE, NOT_CLEAR_HOW, OPENING, OPS, PAGES, PAGE_PICK, Q_MISSING, Q_RIGHT, Q_RIGHT_FIELD, REFLECTION_EMPTY, REGISTER_FIELDS, REGISTER_FILLED, REVEAL_LINES, RUB, RUBBLE_LINES, RUBBLE_LOOSE, SEEP, SHEET_ANSWER_ON_REVEAL, SHORT, STEPS, TABLE_FULL_LINES, THOUGHTS, TORCH_LINES, TUTORIAL, WAKE_LINES, WALK_LINES, WATER_LOOK]);
   ARCHIVE_HIDDEN_LEFT = tr(ARCHIVE_HIDDEN_LEFT);
   COMPARE_AGAIN = tr(COMPARE_AGAIN);
-  COMPARE_NOTES = tr(COMPARE_NOTES);
+  COMPARE_NOTES = tr(COMPARE_NOTES); DIARY_NOT = tr(DIARY_NOT);
   DED_HEAD = tr(DED_HEAD);
   FEMALE_GUESS = tr(FEMALE_GUESS);
   FIELD_DONE = tr(FIELD_DONE);

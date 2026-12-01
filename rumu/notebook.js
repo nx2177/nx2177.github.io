@@ -210,7 +210,7 @@ const thing = (el, key, title = tr('放在旁边看')) => { el.dataset.thing = k
 export function createNotebook({ state, save, getArtifact, nameOf = k => k, onOpenChange, onCompare, memoryPicture, replayMemory, onView = () => {}, sfx = () => {} }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const root = h('div', { class: 'nb', hidden: true, role: 'dialog', 'aria-label': tr('笔记本') });
-  const bar = h('div', { class: 'nb-bar' }, h('span', { class: 'tip' }, tr('点一条推断、一段记忆、登记表或笔记里的一条，可以拿去和别的东西放在一起看。')),
+  const bar = h('div', { class: 'nb-bar' }, h('span', { class: 'tip' }, tr('点一条推断、登记表或笔记里的一条，可以拿去和别的东西放在一起看。')),
     h('button', { class: 'x', onclick: () => api.close() }, tr('合上 (N)')));
   const pane = h('div', { class: 'nb-pane' }), strip = h('div', { class: 'nb-strip' });
   root.append(h('div', { class: 'nb-book' }, bar, strip, pane));
@@ -352,7 +352,7 @@ export function createNotebook({ state, save, getArtifact, nameOf = k => k, onOp
     const blocks = [];
     for (const id of state.memories) {
       const m = MEMORIES[id]; if (!m) continue;
-      blocks.push(() => h('div', { class: 'memh' }, thing(h('h5', {}, tr('「') + m.title + tr('」')), 'm:' + id, tr('这段记忆：放在旁边看')),
+      blocks.push(() => h('div', { class: 'memh' }, h('h5', {}, tr('「') + m.title + tr('」')),   // 12-01: a memory is not something to compare
         h('button', { onclick: e => { e.stopPropagation(); replayMemory?.(id); } }, tr('重看'))));
       blocks.push(() => { const pic = h('div', { class: 'mempic' }); memoryPicture?.(id).then(url => { if (url) pic.style.backgroundImage = `url(${url})`; }); return pic; });
       m.p.forEach(t => blocks.push(() => h('p', { class: 'memp' }, t)));

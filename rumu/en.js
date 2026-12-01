@@ -1,5 +1,10 @@
 // 英文版：中文原句 → 英文。由 i18n 的翻译表生成；改英文直接改这里就行（键必须和中文原句一字不差）。
 export const EN = {
+"这是小肖自己的事，和墓里的东西说不到一块去。": "That's Xiao's own business. It has nothing to do with what's in the tomb.",
+"小肖的日记": "Xiao's diary",
+"手上拿着器物时：在放大镜里点“放在旁边…”，从列表里挑另一样。列表分四类：器物、笔记、推断、登记表。": "Holding an object: in the magnifier, click \"Put beside…\" and pick another thing from the list. The list has four kinds: objects, notes, deductions, the register.",
+"笔记本里的每一条都能点：点推断、登记表或笔记里的一条，就能拿去和器物放在一起比。": "Every entry in the notebook can be clicked: click a deduction, the register or an entry in the notes to put it beside an object.",
+"点一条推断、登记表或笔记里的一条，可以拿去和别的东西放在一起看。": "Click a deduction, the register or an entry in the notes to put it beside something else.",
 "姓名籍贯": "Name and home",
 "墓里的大泉當千还能用吗？": "Were the Daquan Dangqian coins in the tomb still good?",
 "鄱阳人，雷鋽，字仲處": "Lei Zhuo of Poyang, styled Zhongchu",

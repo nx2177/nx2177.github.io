@@ -1593,7 +1593,7 @@ const inspector = (() => {
   }
   function closePicker() { picking = false; $('picker').hidden = true; }
   function drawPicker() {
-    const el = $('picker'), tabs = [['a', tr('器物')], ['n', tr('笔记')], ['d', tr('推断和记忆')], ['r', tr('登记表')]];
+    const el = $('picker'), tabs = [['a', tr('器物')], ['n', tr('笔记')], ['d', tr('推断')], ['r', tr('登记表')]];
     const items = pickList(ptab).filter(([k]) => k !== A);
     el.replaceChildren(
       Object.assign(document.createElement('div'), { className: 'pt' }),
@@ -1693,7 +1693,7 @@ async function captions(list, low = false) {
 }
 // 我的想法: the player's own thoughts, a line at a time at the bottom of the screen. A line can carry a seeping memory: { mem, t }.
 let sayChain = Promise.resolve(), sayGen = 0;
-const NOISE = new Set([...S.COMPARE_FAIL, S.COMPARE_AGAIN, S.NOT_CLEAR, ...Object.values(S.NOT_CLEAR_HOW), ...Object.values(S.NOT_CLEAR_CLUE), S.COMPARE_NOTES, S.MEMORY_NOT_EVIDENCE, S.RUB.notClear]);
+const NOISE = new Set([...S.COMPARE_FAIL, S.COMPARE_AGAIN, S.NOT_CLEAR, ...Object.values(S.NOT_CLEAR_HOW), ...Object.values(S.NOT_CLEAR_CLUE), S.COMPARE_NOTES, S.DIARY_NOT, S.MEMORY_NOT_EVIDENCE, S.RUB.notClear]);
 // 11-21: each line waits in a box at the bottom until the player clicks it (or clicks anywhere while the mouse is locked, or presses Enter),
 // so nothing goes by unread. The notebook no longer keeps a “thoughts” page.
 let sayNext = null, sayShownAt = 0;
@@ -1999,6 +1999,7 @@ function thingName(k) {
   if (!k) return '';
   const [t, id] = [k.slice(0, 1), k.slice(2)];
   if (t === 'a') return itemOf(id)?.name || id;
+  if (k === 'n:diary') return tr('小肖的日记');
   if (t === 'n') { const { page, block } = noteItem(k); return block ? block.name : page ? (page.diary ? tr('小肖的日记 · ') + page.title : page.title) : id; }
   if (t === 'd') return (S.DEDUCTIONS[id]?.kind === 'q' ? tr('疑问：') : tr('推断：')) + selfify(S.DEDUCTIONS[id]?.t || id);
   if (t === 'm') return tr('记忆「') + S.MEMORIES[id]?.title + tr('」');
@@ -2013,9 +2014,9 @@ function pickList(tab) {
   if (tab === 'n') { const L = [];
     for (const p of S.PAGES) { if (!state.pages.includes(p.id) || p.diary) continue;   // 11-21: no diaries in this list (too much noise); they can still be clicked in the notebook
       const items = p.blocks.filter(b => b.item); if (items.length) items.forEach(b => L.push(['n:' + b.item, b.name, p.title])); else L.push(['n:' + p.id, p.diary ? tr('日记 · ') + p.title : p.title, p.diary ? '' : tr('笔记')]); }
+    if (S.PAGES.some(p => p.diary && state.pages.includes(p.id))) L.push(['n:diary', tr('小肖的日记'), '']);   // 12-01: all the diaries as one entry, last
     return L; }
-  if (tab === 'd') return [...state.deds.filter(d => !S.DEDUCTIONS[d.id].hidden).map(d => ['d:' + d.id, selfify(S.DEDUCTIONS[d.id].t), state.struck[d.id] ? tr('划掉了') : S.DEDUCTIONS[d.id].kind === 'q' ? tr('疑问') : S.DEDUCTIONS[d.id].kind === 'guess' && !state.qmark.includes(d.id) ? tr('猜测') : '']),
-    ...state.memories.map(m => ['m:' + m, tr('记忆「') + S.MEMORIES[m].title + tr('」'), ''])];
+  if (tab === 'd') return [...state.deds.filter(d => !S.DEDUCTIONS[d.id].hidden).map(d => ['d:' + d.id, selfify(S.DEDUCTIONS[d.id].t), state.struck[d.id] ? tr('划掉了') : S.DEDUCTIONS[d.id].kind === 'q' ? tr('疑问') : S.DEDUCTIONS[d.id].kind === 'guess' && !state.qmark.includes(d.id) ? tr('猜测') : '']),];   // 12-01: memories are not evidence and are not in the list
   return [['r:reg', tr('登记表'), tr('上面有我写的毛笔字')], ['r:ded', tr('推断页'), ''],
     ...Object.keys(S.REG_ROWS).map(g => ['g:' + g, tr(S.REG_ROWS[g]), tr('小肖记的')]),   // 11-30
     ...Object.keys(S.FIELD_NAME).map(f => ['f:' + f, S.FIELD_NAME[f], state.fills[f] === true ? tr('已填') : state.fills[f] ? tr('打着问号') : tr('还空着')])];
@@ -2088,7 +2089,8 @@ function runCompare0(A, B, quiet) {
   for (const [k, list] of [[A, kA], [B, kB]]) { const sf = k.startsWith('d:') && S.STANDS_FOR[k.slice(2)]; if (sf && has(k.slice(2))) { list.push(...sf.keys); sf.clear.forEach(c => implied.add(c)); } }
   const isClear = c => state.clear.includes(c) || implied.has(c);
   const t = s => s.slice(0, 1);
-  const notesOnly = t(A) === 'n' && t(B) === 'n';
+  const notesOnly = t(A) === 'n' && t(B) === 'n', diary = kA.includes('n:diary') || kB.includes('n:diary');
+  if (notesOnly && diary) { if (!quiet) say([S.DIARY_NOT]); return 'fail'; }
   if (notesOnly) { if (!quiet) say([S.COMPARE_NOTES]); return 'notes'; }
   if ((t(A) === 'm' || t(B) === 'm') && !has('mine')) { if (!quiet) say([S.MEMORY_NOT_EVIDENCE]); return 'memory'; }
   for (const row of S.COMPARE) {
@@ -2104,6 +2106,7 @@ function runCompare0(A, B, quiet) {
     succeed(row, ctx); return 'ok';
   }
   if (quiet) return;
+  if (diary) { say([S.DIARY_NOT]); return 'fail'; }   // 12-01: the diary only goes with the register (its hand)
   // a conclusion next to what it came from: already thought of
   const dA = A.startsWith('d:') && state.deds.find(d => d.id === A.slice(2)), dB = B.startsWith('d:') && state.deds.find(d => d.id === B.slice(2));
   const openQ = d => S.DEDUCTIONS[d.id].kind === 'q' && !state.answers[d.id];   // an open question next to its source: point onward, not "thought of"
