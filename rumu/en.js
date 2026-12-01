@@ -1,5 +1,7 @@
 // 英文版：中文原句 → 英文。由 i18n 的翻译表生成；改英文直接改这里就行（键必须和中文原句一字不差）。
 export const EN = {
+"鋽便是那只瓠，大而无用。": "I was that gourd: big, and of no use.",
+"那一回，我没答上来。": "That time, I had no answer.",
 "这是小肖自己的事，和墓里的东西说不到一块去。": "That's Xiao's own business. It has nothing to do with what's in the tomb.",
 "小肖的日记": "Xiao's diary",
 "手上拿着器物时：在放大镜里点“放在旁边…”，从列表里挑另一样。列表分四类：器物、笔记、推断、登记表。": "Holding an object: in the magnifier, click \"Put beside…\" and pick another thing from the list. The list has four kinds: objects, notes, deductions, the register.",

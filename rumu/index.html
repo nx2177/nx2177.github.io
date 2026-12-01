@@ -324,6 +324,10 @@ body:has(#memory:not([hidden])) .tipbar, body:has(#composer:not([hidden])) .tipb
 .slipcard .resid { writing-mode: vertical-rl; font: 22px var(--font-brush); color: rgba(10,6,3,.22); position: absolute; top: 20px; right: 14px; }
 .slipcard .own { writing-mode: vertical-rl; font: 34px/1.1 var(--font-brush); color: #0d0906; position: relative; margin-left: 18px; }
 .slipcard .own.small { font-size: 20px; margin-top: 8px; }
+.slipcard .own { font-family: "LeiLishu", var(--font-brush); }
+.slipcard .own.ghost { color: rgba(13,9,6,.16); }   /* 12-01：放上去的词先是淡淡的影子，按“写下”才一笔一笔写出来 */
+.slipcard .own.writing { writing-mode: horizontal-tb; display: flex; flex-direction: column; align-items: center; }
+.slipcard .own canvas { display: block; width: 1.1em; height: 1.1em; }
 .composer .fadeline { color: var(--dust); font-style: italic; }
 .letterwrap .xpage { width: min(520px, 90vw); background: repeating-linear-gradient(#f3ead6, #f3ead6 33px, #cbd5e6 34px); padding: 20px 24px; line-height: 34px; }
 .letterwrap .scrawl { font: 21px var(--font-pen); color: #23306e; margin: 0; }
@@ -442,6 +446,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { buildArtifacts, SOURCE_NOTE, BRUSH, LISHU, cardPicture, cardLayout, CARD_H } from './artifacts.js';
+import { writeChar } from './brushwrite.js';
 import * as S from './story.js';
 import { LANG, isEN, tr, trSvg, selfEN, gloss, setLang, missing, zh } from './lang.js';
 import { kindOf } from './story.js';
@@ -1936,7 +1941,7 @@ async function flushMemories() {
     if (fx.type === 'mem') { if (!state.memories.includes(fx.id)) T.track('mem', { id: fx.id }); await showMemory(fx.id); if (!state.memories.includes(fx.id)) { state.memories.push(fx.id); save(); notebook.invalidate(); } runAuto(); }
     else if (fx.type === 'say') await say(fx.lines, { log: false });
     else if (fx.type === 'ded') { const ids = [fx.id]; while (pendingFx[0]?.type === 'ded') ids.push(pendingFx.shift().id); await notebook.writeDeds(ids); }   // lines found together are written together
-    else await notebook.writeFields(fx.fields, fx.type === 'unq');   // the register opens, the line is written, a click to go back
+    else { await notebook.writeFields(fx.fields, fx.type === 'unq'); inspector.refresh?.(); }   // the register opens, the line is written, a click to go back
   }
   flushing = false;
   runAuto();
@@ -2039,7 +2044,7 @@ function paperOf(k) {
     m.p.forEach(x => { const p = el('p', 'memp'); p.textContent = x; out.push(p); });
   } else if (t === 'f') {
     out.push(el('div', 'ttl', tr('墓葬登记表的一栏')));
-    const p = el('p', 'brush'); if (state.fills[id]) { p.textContent = S.FIELD_NAME[id].replace('＿＿', '：'); p.append(el('span', 'lishu', fillHand(id) + (state.fills[id] === 'q' ? '？' : ''))); } else p.textContent = S.FIELD_NAME[id]; out.push(p);
+    const p = el('p', 'brush'); if (state.fills[id] && !fillPending(id)) { p.textContent = S.FIELD_NAME[id].replace('＿＿', '：'); p.append(el('span', 'lishu', fillHand(id) + (state.fills[id] === 'q' ? '？' : ''))); } else p.textContent = S.FIELD_NAME[id]; out.push(p);
   } else if (t === 'g') {   // 11-30：小肖记的一栏，圆珠笔
     const r = S.REGISTER_FILLED.find(x => x[2]?.key === id);
     out.push(el('div', 'ttl', tr('墓葬登记表 · ') + tr(S.REG_ROWS[id])));
@@ -2049,7 +2054,7 @@ function paperOf(k) {
     const any = S.REGISTER_FIELDS.filter(f => f.parts.some(p => p.f && state.fills[p.f]));
     if (!any.length) out.push(el('p', 'pen', tr('（还没有一栏是我填的）')));
     for (const f of any) { const p = el('p', ''); p.append(el('span', 'pen', f.k + '：'));
-      for (const x of f.parts) { if (typeof x === 'string') p.append(el('span', 'pen', x)); else { const s = el('span', state.fills[x.f] ? 'brush lishu' : 'brush'); s.textContent = state.fills[x.f] ? fillHand(x.f) : '＿＿'; p.append(s); } }
+      for (const x of f.parts) { if (typeof x === 'string') p.append(el('span', 'pen', x)); else { const done = state.fills[x.f] && !fillPending(x.f); const s = el('span', done ? 'brush lishu' : 'brush'); s.textContent = done ? fillHand(x.f) : '＿＿'; p.append(s); } }
       out.push(p); }
   } else {
     out.push(el('div', 'ttl', tr('推断页')));
@@ -2059,6 +2064,9 @@ function paperOf(k) {
 }
 // 12-01：登记表上雷的毛笔字（繁体隶书；英文版照旧）
 function fillHand(f) { return isEN ? S.FILL[f] : S.FILL_HAND[f]; }
+// 12-01: a line about to be written in front of the player stays blank everywhere until it has been (the paper beside the lens showed it already filled)
+const fillPending = f => pendingFx.some(x => x.type === 'fill' && x.fields.includes(f));
+try { document.fonts.load('23px "LeiLishu"', '雷鋽鄱陽'); } catch (e) { /* the hand loads early, so it is never drawn in the fallback first */ }
 function rowDone(row) {
   const outs = (row.then || []).filter(([k]) => ['ded', 'guess', 'q', 'memory'].includes(k));
   return outs.length > 0 && outs.every(([k, a]) => k === 'memory' ? state.memories.includes(a) : has(a));
@@ -2757,7 +2765,7 @@ function openComposer() {
   const draw = () => {
     const big = ['鄱阳', '雷鋽'].filter(w => kept.has(w)).join('').replace('鄱阳', '鄱陽');
     el.innerHTML = `<div class="wrap"><div class="slipcard washed"><div class="resid">${S.RESIDUE}</div>
-        <div class="own">${big}</div><div class="own small">${kept.has('字仲處') ? '字仲處' : ''}</div></div>
+        <div class="own ghost" id="cp-big">${big}</div><div class="own small ghost" id="cp-small">${kept.has('字仲處') ? '字仲處' : ''}</div></div>
       <div class="side"><h3>${tr('写名刺')}</h3><p>${tr('洗过的名刺上，还留着几个极淡的旧字。把词放到名刺上。')}</p>
         <div class="blocks">${S.CARD_BLOCKS.map(w => `<button class="blk" data-w="${w}" ${kept.has(w) || gone.has(w) ? 'disabled' : ''}>${w}${gloss(w) ? `<small class="gl">${gloss(w)}</small>` : ''}</button>`).join('')}</div>
         <div class="msg fadeline">${line}</div>
@@ -2767,7 +2775,15 @@ function openComposer() {
       if (S.CARD_LET_GO[w]) { gone.add(w); line = S.CARD_LET_GO[w]; } else { kept.add(w); line = ''; }
       draw();
     });
-    $('cp-go').onclick = () => { el.hidden = true; T.track('step', { s: 'name', kept: [...kept], gone: [...gone] }); written(); };
+    $('cp-go').onclick = async () => {
+      T.track('step', { s: 'name', kept: [...kept], gone: [...gone] });
+      el.querySelectorAll('.blk, #cp-go, #cp-back').forEach(b => b.disabled = true); el.querySelector('.msg').textContent = '';
+      for (const box of [$('cp-big'), $('cp-small')]) {   // 12-01: stroke by stroke, one character after another
+        const chars = [...box.textContent]; box.textContent = ''; box.classList.remove('ghost'); box.classList.add('writing');
+        for (const ch of chars) { const cv = document.createElement('canvas'); box.append(cv); sfx('brush'); await writeChar(cv, ch, LISHU, [13, 9, 6], 2.2); await wait(140); }
+      }
+      await wait(900); el.hidden = true; written();
+    };
     $('cp-back').onclick = () => { el.hidden = true; };
   };
   draw(); el.hidden = false;

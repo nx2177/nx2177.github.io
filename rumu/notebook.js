@@ -646,6 +646,7 @@ export function createNotebook({ state, save, getArtifact, nameOf = k => k, onOp
         await new Promise(r => setTimeout(r, 650));
         if (unqMode) { spread.querySelectorAll('.qm').forEach(q => { if (fields.includes(q.parentElement?.dataset.fill)) q.classList.add('out'); }); await new Promise(r => setTimeout(r, 1500)); }
         else for (const f of fields) {
+          if (!isEN) await document.fonts?.load?.('23px "LeiLishu"', FILL_HAND[f]).catch(() => {});   // 12-01: never write it in the fallback first
           hiding.delete(f);
           const blank = spread.querySelector(`[data-fill="${f}"]`); if (!blank) continue;
           const span = h('span', { class: isEN ? 'fillv' : 'fillv lishu', 'data-fill': f }); blank.replaceWith(span);   // English: a word at a time
