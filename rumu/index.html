@@ -99,6 +99,21 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outl
 .fb { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(8, 7, 6, .62); padding: 16px; }
 .fb-box { width: min(460px, 100%); background: var(--soot); border: 1px solid var(--line); padding: 22px; display: flex; flex-direction: column; gap: 10px; }
 .fb-box h3 { font: 700 18px var(--font-display); margin: 0 0 4px; }
+/* 12-01：说明 */
+.guide-box { width: min(640px, 100%); max-height: calc(100dvh - 32px); box-sizing: border-box; padding: 22px 26px 18px; }
+.guide-body { flex: 1; min-height: 0; overflow-y: auto; color: var(--dust); font-size: 14.5px; line-height: 1.7; padding-right: 6px; }
+.guide-body h2 { font: 700 22px/1.3 var(--font-display); color: var(--bone); margin: 0 0 10px; letter-spacing: .04em; }
+.guide-body h3 { font: 700 16px/1.4 var(--font-display); color: var(--bone); margin: 18px 0 6px; }
+.guide-body .goal { border: 1px solid var(--lamp); background: rgba(233, 180, 76, .08); padding: 12px 14px; border-radius: 4px; }
+.guide-body .goal h3 { color: var(--lamp); margin-top: 0; font-size: 18px; }
+.guide-body p { margin: 0; }
+.guide-body ol { margin: 0; padding-left: 1.4em; } .guide-body ol > li { margin: 0 0 8px; }
+.guide-body ol > li > b { color: var(--bone); }
+.guide-body .sub { margin: 6px 0 0; } .guide-body .sub > b { color: var(--bone); font-weight: 600; }
+.guide-body ul { margin: 2px 0 0; padding-left: 1.2em; } .guide-body ul li { margin: 2px 0; }
+.guide-body .keys-t { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: 13.5px; }
+.guide-body .keys-t dt { color: var(--bone); white-space: nowrap; } .guide-body .keys-t dd { margin: 0; font-family: var(--font-data); }
+.guide .row2 { margin-top: 12px; }
 .fb-box label { font-size: 12px; color: var(--dust); margin-top: 4px; }
 .fb-box textarea, .fb-box input { font: 14px/1.6 var(--font-body); color: var(--bone); background: rgba(14, 12, 10, .7); border: 1px solid var(--line); padding: 9px 10px; outline: none; resize: vertical; }
 .fb-box textarea { min-height: 120px; }
@@ -364,21 +379,18 @@ canvas.memorytone { filter: sepia(.38) saturate(1.3) contrast(1.04); }
       <h1>入<span>墓</span></h1>
     </div>
     <div class="intro"><p>你在一座<span>千年古墓</span>里醒来。</p><p>身边只有一支手电、一本笔记。</p><p>墓主人是谁？</p><p><span>你</span>，又是谁？</p></div>
-    <dl class="ctl" id="ctl" hidden>
-      <dt>WASD / 方向键</dt><dd>移动，Shift 快走</dd>
-      <dt>鼠标</dt><dd>环顾（点画面锁定鼠标，Esc 释放）</dd>
-      <dt>C</dt><dd>蹲下 / 起身</dd>
-      <dt>Z</dt><dd>趴下爬行 / 起身（头顶太低时起不来）</dd>
-      <dt>空格</dt><dd>按住翻越 0.95 米以内的障碍，比如棺木</dd>
-      <dt>E</dt><dd>查看、拾起；凑近器物时用放大镜（拖动旋转、滚轮放大，R 翻过来）；“放在旁边”可以拿另一样东西来比；对着棺盖按 E 推它，要推好几下</dd>
-      <dt>N</dt><dd>笔记本：登记表、推断、想起的事、笔记</dd>
-      <dt>L</dt><dd>手电开关</dd>
-      <dt>手机</dt><dd>左半屏拖动移动，右半屏拖动环顾</dd>
-    </dl>
     <input id="pw" type="password" placeholder="内测密码" autocomplete="off" hidden>
     <div class="row2"><button class="go" id="go" disabled>正在载入墓室…</button><button class="alt" id="restart" hidden>重新开始</button></div>
     <p class="fine" id="err"></p>
     <p class="privacy">会记录匿名的游玩数据，用来改进游戏</p>
+  </div>
+</div>
+
+<!-- 12-01：说明 —— 目标 → 怎么填 → 卡住了 → 按键（文字在 story.js 的 GUIDE） -->
+<div class="fb guide" id="guide" hidden>
+  <div class="fb-box guide-box">
+    <div class="guide-body" id="guide-body"></div>
+    <div class="row2"><button class="send" id="guide-go">继续</button><button id="guide-restart">重新开始</button></div>
   </div>
 </div>
 
@@ -927,6 +939,7 @@ function setMode(m) {
 /* ---------- input ---------- */
 addEventListener('keydown', e => {
   if (!started) return;
+  if (!$('guide').hidden) { if (e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); closeGuide(); } return; }   // 12-01
   if (notebook.isOpen) { if (e.code === 'KeyN' || e.code === 'Escape') { e.preventDefault(); notebook.close(); } return; }
   if (cine || overlayOpen()) return;
   if (inspector.open && e.code !== 'KeyE' && e.code !== 'Escape' && e.code !== 'KeyR') return;
@@ -972,7 +985,30 @@ document.getElementById('b-book').onclick = () => openNotebook(undefined, 'btn')
 document.getElementById('t-book').onclick = () => openNotebook(undefined, 'btn');
 document.getElementById('b-lamp').onclick = toggleLamp;
 document.getElementById('b-wall').onclick = toggleWall;
-document.getElementById('b-help').onclick = () => { T.track('help'); document.getElementById('ctl').hidden = false; document.getElementById('go').textContent = tr('继续探索'); document.getElementById('restart').hidden = false; document.getElementById('start').hidden = false; if (document.pointerLockElement) document.exitPointerLock(); };
+// 12-01：说明是一份指南（目标 → 怎么填 → 卡住了 → 按键），单独一个面板；开场那段“你在一座千年古墓里醒来”不放进来
+function buildGuide() {
+  const G = S.GUIDE, touch = matchMedia('(pointer: coarse)').matches, pick = x => (touch && x.touch) || x.t || x;
+  const h = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const k of kids) if (k != null) e.append(k); return e; };
+  const body = $('guide-body'); body.replaceChildren(
+    h('h2', null, isEN ? 'Help' : G.title),
+    h('div', 'goal', h('h3', null, G.goal.h), h('p', null, pick(G.goal))),
+    h('h3', null, G.how.h),
+    h('ol', null, ...G.how.steps.map(st => h('li', null, h('b', null, st.b), isEN ? ' ' : null, pick(st),
+      ...(st.subs || []).map(sb => h('div', 'sub', h('b', null, sb.h), h('ul', null, ...sb.items.map(it => h('li', null, it)))))))),
+    h('h3', null, G.stuck.h),
+    h('ul', null, ...G.stuck.items.map(it => h('li', null, it))),
+    h('h3', null, G.keys.h),
+    touch ? h('p', null, G.keys.touch) : h('dl', 'keys-t', ...G.keys.rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])));
+  $('guide-go').textContent = G.go; body.scrollTop = 0;
+}
+function openGuide() { T.track('help'); buildGuide(); $('guide').hidden = false; if (document.pointerLockElement) document.exitPointerLock(); keys.clear(); }
+function closeGuide() { $('guide').hidden = true; }
+document.getElementById('b-help').onclick = openGuide;
+$id('guide-go').onclick = closeGuide;
+$id('guide').addEventListener('click', e => { if (e.target.id === 'guide') closeGuide(); });
+{ const b = $id('guide-restart'); let armed = false;
+  b.onclick = () => { if (!armed) { armed = true; b.textContent = tr('确定？进度会清空'); setTimeout(() => { armed = false; b.textContent = tr('重新开始'); }, 4000); return; }
+    T.track('restart'); T.setWhy('restart'); state = { ...fresh(), cleared: state.cleared }; save(); location.reload(); }; }
 // feedback (design: 公开发布 · 反馈键): a box, an optional name or contact, and where the player is (they don't see that part)
 function progressNote() {
   const lines = { name: '①', male: '②', noble: '③', era: '④', gift: '⑤', leiHand: '⑥', writes: '⑦' };
@@ -1689,7 +1725,7 @@ $('say').addEventListener('click', e => { e.stopPropagation(); sayAdvance(); });
 addEventListener('mousedown', () => { if (document.pointerLockElement === canvas && sayNext) sayAdvance(); }, true);
 addEventListener('keydown', e => { if (!$('fb').hidden || !$('logx').hidden) return; if ((e.key === 'Enter' || e.code === 'NumpadEnter') && sayNext) { e.preventDefault(); sayAdvance(); } });
 function sayStop() { sayGen++; if (sayNext) { const f = sayNext; sayNext = null; sayHow = 'stop'; f(); } $('say').hidden = true; $('toast').hidden = true; }
-const overlayOpen = () => !$('fb').hidden || !$('logx').hidden || !$('memory').hidden || !$('composer').hidden || !$('ending').hidden || !$('start').hidden;
+const overlayOpen = () => !$('fb').hidden || !$('guide').hidden || !$('logx').hidden || !$('memory').hidden || !$('composer').hidden || !$('ending').hidden || !$('start').hidden;
 
 /* ---------- 不属于我的记忆: a headache, then a blurred picture and his words, a line per click ---------- */
 let memChain = Promise.resolve();

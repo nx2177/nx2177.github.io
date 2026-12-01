@@ -747,6 +747,45 @@ export const FICTION_NOTE = [
   '故事是虚构的：小肖、塌方、魂、照不出人的镜子；雷鋽的家世、父亲、兄长、姐姐，冠礼取字的情形，洛阳求官，清谈；寄语和重写的名刺；所有记忆和“我的想法”，都是编的。笔记本里的器形图是按大的趋势画的示意图。',
   '墓的位置、发现的时间和经过、每一件器物、每一条推断，都依据真实的发掘资料。大钱停用、“亡国之余”、九品中正、张翰的故事，是真实的历史。'];
 
+/* ---------------- 说明（12-01：一份以目标为主的指南。目标 → 怎么填 → 卡住了 → 按键） ----------------
+   touch: 手机上的说法（没有就和电脑一样）。 */
+export const GUIDE = {
+  title: '说明',
+  goal: { h: '目标：把登记表填满', t: '按 N 打开笔记本，第一页是这座墓的登记表，墓主人那几栏还空着。弄清楚墓主人是谁，把空栏一栏一栏填上。',
+    touch: '点「笔记」打开笔记本，第一页是这座墓的登记表，墓主人那几栏还空着。弄清楚墓主人是谁，把空栏一栏一栏填上。' },
+  how: { h: '怎么填', steps: [
+    { b: '找东西。', t: '在墓里走，凑近器物，屏幕中间出现它的名字时按 E，拿起来看。地上的纸页也按 E 捡起来。',
+      touch: '在墓里走，凑近器物，屏幕中间出现它的名字时点「查看/推」，拿起来看。地上的纸页也这样捡起来。' },
+    { b: '看仔细。', t: '线索常常不在第一眼能看到的地方：拖动转一转、斜着看；滚轮放大小字；按 R 翻过来看底下；有口的东西往里看。',
+      touch: '线索常常不在第一眼能看到的地方：拖动转一转、斜着看；双指放大小字；点「翻过来」看底下；有口的东西往里看。' },
+    { b: '放在一起比。', t: '这是填登记表的唯一办法：两样东西放在一起看，对上了就得出一条推断，推断够了，登记表上的空栏就填上了。',
+      subs: [
+        { h: '什么能和什么比：', items: [
+          '器物和器物，比如两件器物上的字、花纹。',
+          '器物和笔记本里的一条：笔记上的一条、一张图、登记表上的一栏，反过来也一样。',
+          '推断和笔记本里的一条：已经得出的推断，还能拿去和笔记、登记表、想起的事比，推出新的结论，反过来也一样。',
+          '登记表上空着的栏，也能拿去和任何东西比。'] },
+        { h: '怎么比：', items: [
+          '手上拿着器物时：在放大镜里点“放在旁边…”，从列表里挑另一样。列表分四类：器物、笔记、推断和记忆、登记表。',
+          '在笔记本里：点任何一条（笔记里的条目、一条推断、登记表上的一栏、想起的事），再从列表里挑另一样。',
+          '两样会并排摆着，想法会说出你从中看出了什么。对不上，它也会直说。'] },
+      ] },
+  ] },
+  stuck: { h: '卡住了', items: [
+    '拿登记表上空着的一栏去和东西比，想法会告诉你方向对不对。',
+    '一段时间没有进展，屏幕上方会出现金黄色的提示。关掉了，点工具栏上的“💡提示”能再看。',
+    '忘了比过什么：翻笔记本里的“比过的”。'] },
+  keys: { h: '按键', rows: [
+    ['走 / 快走', 'WASD · 按住 Shift'],
+    ['环顾', '鼠标（点画面锁定，Esc 放开）'],
+    ['蹲 / 爬', 'C · Z（墓里很矮，多数地方要蹲着或爬着走）'],
+    ['翻越', '按住空格'],
+    ['查看 · 拾起 · 推棺盖', 'E'],
+    ['笔记本 · 手电', 'N · L']],
+    touch: '左半屏拖动走，右半屏拖动看；右下角的按钮对应查看、笔记、翻越、蹲、爬；放大镜里双指放大。' },
+  go: '继续',
+};
+
 /* ---------------- 新手教程（捡起笔记本以后，一步一步出现在屏幕上方；做到了就换下一条） ----------------
    where: world = 在墓里走的时候；insp = 放大镜打开的时候。done: 做到哪件事算这一条学会了。after: 先要学会哪几条。
    wait: （11-30 起不用了：操作指导一直留着，点 × 或做到了才走）touch: 手机上的说法。 */
@@ -834,7 +873,7 @@ export const TABLE_FULL_LINES = {
 /* ---------------- 英文版 ---------------- */
 // 写在名刺、钱上的字（CARD_BLOCKS、CARD_KEEP、RESIDUE）和揭晓时的替换（SELF）不翻：它们本来就是那几个汉字。
 if (isEN) {
-  deepTr([OP_TIPS, COMPARE_GUIDE, FIG_GUIDE, REG_GUIDE, PERF_MSG, AFTER_REVEAL_LINES, ARCHIVE, AUTO, CARD_DONE, CARD_LET_GO, CLUES, COMPARE, COMPARE_FAIL, DARK_LINES, DAWN, DEDUCTIONS, EPILOGUE, FADE_LINES, FICTION_NOTE, FIELD_FAIL, FIELD_NAME, FILL, HINTS, KNOWN_NAME, LETTER, LOOSE_PAGES, MEMORIES, MOVE_MSG, NOTEBOOK_LINES, NOT_CLEAR_CLUE, NOT_CLEAR_HOW, OPENING, OPS, PAGES, PAGE_PICK, Q_MISSING, Q_RIGHT, Q_RIGHT_FIELD, REFLECTION_EMPTY, REGISTER_FIELDS, REGISTER_FILLED, REVEAL_LINES, RUB, RUBBLE_LINES, RUBBLE_LOOSE, SEEP, SHEET_ANSWER_ON_REVEAL, SHORT, STEPS, TABLE_FULL_LINES, THOUGHTS, TORCH_LINES, TUTORIAL, WAKE_LINES, WALK_LINES, WATER_LOOK]);
+  deepTr([GUIDE, OP_TIPS, COMPARE_GUIDE, FIG_GUIDE, REG_GUIDE, PERF_MSG, AFTER_REVEAL_LINES, ARCHIVE, AUTO, CARD_DONE, CARD_LET_GO, CLUES, COMPARE, COMPARE_FAIL, DARK_LINES, DAWN, DEDUCTIONS, EPILOGUE, FADE_LINES, FICTION_NOTE, FIELD_FAIL, FIELD_NAME, FILL, HINTS, KNOWN_NAME, LETTER, LOOSE_PAGES, MEMORIES, MOVE_MSG, NOTEBOOK_LINES, NOT_CLEAR_CLUE, NOT_CLEAR_HOW, OPENING, OPS, PAGES, PAGE_PICK, Q_MISSING, Q_RIGHT, Q_RIGHT_FIELD, REFLECTION_EMPTY, REGISTER_FIELDS, REGISTER_FILLED, REVEAL_LINES, RUB, RUBBLE_LINES, RUBBLE_LOOSE, SEEP, SHEET_ANSWER_ON_REVEAL, SHORT, STEPS, TABLE_FULL_LINES, THOUGHTS, TORCH_LINES, TUTORIAL, WAKE_LINES, WALK_LINES, WATER_LOOK]);
   ARCHIVE_HIDDEN_LEFT = tr(ARCHIVE_HIDDEN_LEFT);
   COMPARE_AGAIN = tr(COMPARE_AGAIN);
   COMPARE_NOTES = tr(COMPARE_NOTES);
