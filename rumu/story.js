@@ -366,21 +366,17 @@ export const COMPARE = [
   { a: 'a:mo', b: 'a:yantai', clear: ['mo.zoom'], t: '梳子、镜子，人人都用。这块墨不一样，是天天捏在手里的。贴着他放的，是笔墨。', then: [['ded', 'writes']] },
   // v3.4：⑦ 从疑问“毛笔字是谁的”出发：墨或砚 × 这条疑问（墨还没放大时，差一点）
   // 11-26：放在前面。“他天天写字”本身就代表墨，排在后面会先撞上“墨 × 疑问”那条，只说“这个刚才想过了”
-  { a: 'd:oneCup', b: 'd:whoseHand', need: ['!d:writes'], near: true, t: '棺里只有一只杯……贴着他放的，还有什么？' },
-  { a: 'd:writes', b: 'd:whoseHand', need: ['!d:oneCup'], near: true, t: '他天天写字……可外面那一桌杯盘，是给谁的？棺里贴着他的，又有几只杯子？' },
   { a: 'a:mo', b: 'd:whoseHand', need: ['!clear:mo.zoom'], near: true, t: '砚是干的，墨是旧的……有没有人天天用它？凑近看看。' },
   { a: 'a:yantai', b: 'd:whoseHand', need: ['!clear:mo.zoom'], near: true, t: '砚是干的，墨是旧的……有没有人天天用它？凑近看看。' },
   { a: 'a:mo', b: 'd:whoseHand', clear: ['mo.zoom'], t: '墨上的花纹磨平了一半，是手指天天捏着磨的。墓主人，是个天天写字的人。', then: [['ded', 'writes']] },
   { a: 'a:yantai', b: 'd:whoseHand', clear: ['mo.zoom'], t: '墨上的花纹磨平了一半，是手指天天捏着磨的。墓主人，是个天天写字的人。', then: [['ded', 'writes']] },
   // 7.4 还差一块时（v3.4：跟疑问“毛笔字是谁的”比）
-  { a: 'd:oneCup', b: 'a:mo', need: ['!d:writes'], near: true, t: '棺里只有一只杯……贴着他放的，还有什么？' },
-  { a: 'd:writes', b: 'a:zhan', need: ['!d:oneCup'], near: true, t: '他天天写字……外面那一桌杯盘，又是给谁的？' },
 
   // ⑥ 我是谁
   { a: 'r:reg', b: 'n:diary', need: ['any:fill'], t: '日记是圆珠笔，是小肖的字。登记表上这些毛笔字……是我写的。可我不会写毛笔字。这到底是谁的字？', then: [['q', 'whoseHand']] },
   { a: 'r:ded', b: 'n:diary', need: ['any:fill'], t: '日记是圆珠笔，是小肖的字。登记表上这些毛笔字……是我写的。可我不会写毛笔字。这到底是谁的字？', then: [['q', 'whoseHand']] },
   { a: 'r:reg', b: 'n:diary', near: true, t: '日记是圆珠笔，是小肖的字。登记表上还没有我写的字。' },
-  { a: 'r:hand', b: 'a:mingciA', need: ['full', 'd:apart'], clear: ['mingciA.ink'], op: 'trace', t: '……一笔一画，都对得上。登记表上的字，和名刺上的字，是同一只手写的。', then: [['ded', 'leiHand'], ['answer', 'whoseHand', '是雷鋽的。'], ['memory', 'm6'], ['reveal']] },
+  { a: 'r:hand', b: 'a:mingciA', need: ['full', 'm:m5'], clear: ['mingciA.ink'], op: 'trace', t: '……一笔一画，都对得上。登记表上的字，和名刺上的字，是同一只手写的。', then: [['ded', 'leiHand'], ['answer', 'whoseHand', '是雷鋽的。'], ['memory', 'm6'], ['reveal']] },
   { a: 'r:hand', b: 'a:mingciA', need: ['allset'], clear: ['mingciA.ink'], near: true, t: '表上还有一栏打着问号。没弄准的东西，先不比。' },
   { a: 'r:hand', b: 'a:mingciA', need: ['full'], clear: ['mingciA.ink'], near: true, t: '字有几分像……可墓主人自己写不写字，我还不知道。棺里有砚，有墨。' },
   { a: 'd:whoseHand', b: 'd:mine', need: ['full'], near: true, t: '我想起的，是墓主人的事……那这手毛笔字，会不会也是他的？墓里有他亲手写的字吗？前室那块名刺上，就写着“雷鋽”。' },
@@ -425,7 +421,8 @@ export const AUTO = [
   { id: '3.4', need: ['d:rank', 'd:noOffice'], t: '有身份，却没做过官。一般贵族。', tq: '有身份；名刺上又没写官职。大概是个一般贵族……“没做过官”还只是猜的。', then: [['ded', 'noble']] },
   { id: '4.6', need: ['two:hu,jar,deco'], t: null, then: [['ded', 'era']] },
   // ⑦ 他自己（v3.4：通往 ⑥ 的桥）：7.1、7.3 都有时自动，想起记忆五；之后有疑问“毛笔字是谁的”，就想到 7.5
-  { id: '7.4', need: ['d:oneCup', 'd:writes'], t: '热闹在外面，贴身的是笔墨。他自己喜欢的，是一个人读书、写字。', then: [['ded', 'apart'], ['memory', 'm5']] },
+  // v3.6：“他天天写字”就放记忆五；“热闹在外面”不再推，挪到了结（STEPS.ladle / ink）。盏 × 杯盘仍能对出 oneCup，但不挡路
+  { id: '7.4b', need: ['d:writes', '!m:m5'], then: [['memory', 'm5']] },
   { id: '7.5', need: ['m:m5', 'd:whoseHand'], t: '研一池墨，写给自己看……天天写字的那个人，就躺在这座墓里。他亲手写的字，墓里有没有？……前室那块名刺上，就是墨写的“雷鋽”。', then: [] },
   { id: '4.7', need: ['d:era', 'd:wu'], t: '钱是东吴的，器物却晚得多。钱可以一代一代传下来……墓要看最晚的东西。', then: [['strike', 'wu']] },
   // 11-28：表哥推出“一样的好漆”以后想不到下一步。紧接着自己问一句，指向“他是什么人家、做没做过官”
@@ -480,7 +477,7 @@ export const TOPICS = {
   'f:name': [1], 'f:sex': [2], 'f:rank': [3], 'f:era': [4], 'f:coin': [4], 'f:lacquer': [5],
 };
 // 问题弄清了：这几栏都填好了（没有问号）；Q6 是推出“这是雷鋽的字”
-export const Q_DONE = { 1: ['fill:name'], 2: ['fill:sex'], 3: ['fill:rank'], 4: ['fill:era', 'fill:coin'], 5: ['fill:lacquer'], 6: ['d:leiHand'], 7: ['d:apart'] };
+export const Q_DONE = { 1: ['fill:name'], 2: ['fill:sex'], 3: ['fill:rank'], 4: ['fill:era', 'fill:coin'], 5: ['fill:lacquer'], 6: ['d:leiHand'], 7: ['d:writes'] };
 export const Q_RIGHT = { 1: '这两样，都和他叫什么有关。', 2: '这两样，都和他是男是女有关。', 3: '这两样，都和他的身份有关。', 4: '这两样，都能帮着定年代。', 5: '这两样，都和那些漆器的来历有关。', 6: '这两样……都和我自己有关。', 7: '这两样，都和他自己的日子有关。' };
 export const Q_RIGHT_FIELD = { 1: '这个，和他叫什么有关。', 2: '这个，和他是男是女有关。', 3: '这个，和他的身份有关。', 4: '这个，能帮着定年代。', 5: '这个，和那些漆器的来历有关。', 6: '这个……和我自己有关。', 7: '这个，和他自己的日子有关。' };
 export let Q_SOLVED = '这件事已经弄清了。';
@@ -510,12 +507,9 @@ export const Q_MISSING = {
   6: [{ when: ['!any:fill'], none: true },
     { when: ['!d:whoseHand'], t: '登记表上这些字……是我写的吗？' },
     { when: ['!full'], t: '表上还空着几栏。等填满了再比。' },
-    { when: ['full', 'd:writes', '!d:oneCup'], t: '他天天写字。可外面摆着一桌请客的杯盘，棺里贴着他的，又有几只杯子？' },
-    { when: ['full', 'd:oneCup', '!d:writes'], t: '棺里只有一只杯。贴着他放的，还有砚，有墨。' },
-    { when: ['full', '!d:apart'], t: '表填满了。墓里，还有谁写过毛笔字？棺里有砚，有墨。' },
+    { when: ['full', '!d:writes'], t: '表填满了。墓里，还有谁写过毛笔字？棺里有砚，有墨。' },
     { when: ['full'], t: '表填满了。墓里哪儿还有毛笔字？前室那块名刺上，就写着“雷鋽”两个字。' }],
-  7: [{ when: ['!d:oneCup'], t: '外面一桌杯盘，棺里呢？是给几个人用的？' },
-    { when: ['!d:writes'], t: '贴着身子放的，是什么？天天用的东西，会留下痕迹。' }],
+  7: [{ when: ['!d:writes'], t: '贴着身子放的，是什么？天天用的东西，会留下痕迹。' }],
 };
 /* 登记表的空栏也能拿去对照（v3.2 规则三）。键：f:栏 */
 export const FIELD_NAME = { name: '姓名籍贯＿＿', sex: '墓主性别＿＿', rank: '墓主身份＿＿', era: '年代＿＿', coin: '大钱＿＿', lacquer: '漆器来历＿＿' };
@@ -594,8 +588,7 @@ export const HINTS = [
     // 11-28：有了“一样的好漆”以后，接着指向“没做过官”
     { t: '贡品一样的漆器……一个没做过官的人，置办得起吗？' }, { t: '推断页上“一样的好漆”那一条，和“他没做过官”放在一起想想。' }] },
   // v3.4：“我是谁”一行。还没有 7.4 时先指向砚和墨（他天天写字），有了 7.4 再指向名刺
-  { id: 'meInk', done: ['d:apart'], lv: [{ t: '登记表上这些字，是我写的吗？', skip: ['d:whoseHand'] }, { t: '墓里，还有谁写过毛笔字？' }, { t: '棺里有砚，有墨。那块墨，被谁用过？', skip: ['d:writes'] }, { t: '墨放大看看，再和 I 页比一比。', skip: ['d:writes'] },
-    { t: '他天天写字。棺里贴着他的，还有一只小盏。', skip: ['d:oneCup'] }, { t: '棺里那只小盏，和外面一桌杯盘放在一起看看。', skip: ['d:oneCup'] }] },   // 11-26：有了“他天天写字”，接着指向那只盏
+  { id: 'meInk', done: ['m:m5'], lv: [{ t: '登记表上这些字，是我写的吗？', skip: ['d:whoseHand'] }, { t: '墓里，还有谁写过毛笔字？' }, { t: '棺里有砚，有墨。那块墨，被谁用过？', skip: ['d:writes'] }, { t: '墨放大看看，再和 I 页比一比。', skip: ['d:writes'] }] },   // 11-26：有了“他天天写字”，接着指向那只盏
   { id: 'me', done: ['d:leiHand'], lv: [{ t: '登记表上这些字，是我写的吗？', skip: ['d:whoseHand'] }, { t: '前室那块木名刺上，写的就是毛笔字。' }, { t: '推断页上“毛笔字是谁的”那个问题，或者登记表，拿去和前室的名刺放在一起，比比两边的“雷鋽”。' }] },
 ];
 
@@ -666,12 +659,12 @@ export const SELF = ['墓主人', '我'];   // 揭晓后推断页上的替换（
 /* ---------------- 了结 ---------------- */
 // 每一步只有一个动作。hint 是屏幕上方的小提示（设计里没有，为了不让人卡住而加）。
 export const STEPS = {   // v3.3：只翻进棺一次。漆勺 → 名刺二 → 排水沟（洗名刺、舀水，两次 E，先后不论）→ 翻进棺，不再出来
-  ladle: { line: '这只勺，从前是给客人舀酒的。', hint: '甬道里有一只漆勺', buried: '翻出棺，推一推甬道里塌下来的砖土' },
+  ladle: { lines: ['杯、槅、托盘，一桌是摆给客人的。', '这只勺，也是给客人舀酒的。'], hint: '甬道里有一只漆勺', buried: '翻出棺，推一推甬道里塌下来的砖土' },
   take: { line: '又是这一枚。', hint: '拾起前室那枚模糊的名刺' },
   wash: { lines: ['名刺浸进水里。“再拜”淡了，“弟子”淡了。', '有几个字吃进了木头，洗不掉。', '那就留着罢。'] },
   water: { line: '舀一勺水。这一回，是给自己的。', noLadle: '手捧不住水。' },
   ditch: { both: '到前室的排水沟：把名刺浸进水里，再舀一勺水', wash: '在排水沟里，把名刺浸进水里', water: '在排水沟里，舀一勺水' },
-  ink: { line: '水落在砚上。松烟墨，研开来，一股松林的气味。', hint: '翻进棺里，在砚上研墨', dry: '砚是干的。', noCard: '名刺还在前室。', unwashed: '名刺上还是旧字。' },
+  ink: { lines: ['贴着我的，一方砚，一块墨，一只盏。', '就这几样，是我自己的。', '水落在砚上。松烟墨，研开来，一股松林的气味。'], hint: '翻进棺里，在砚上研墨', dry: '砚是干的。', noCard: '名刺还在前室。', unwashed: '名刺上还是旧字。' },
   letter: { hint: '在砚边，给小肖写几句话（对着砚按 E）' },
   card: { hint: '在砚边，写名刺' },
 };

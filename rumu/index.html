@@ -975,7 +975,7 @@ document.getElementById('b-wall').onclick = toggleWall;
 document.getElementById('b-help').onclick = () => { T.track('help'); document.getElementById('ctl').hidden = false; document.getElementById('go').textContent = tr('继续探索'); document.getElementById('restart').hidden = false; document.getElementById('start').hidden = false; if (document.pointerLockElement) document.exitPointerLock(); };
 // feedback (design: 公开发布 · 反馈键): a box, an optional name or contact, and where the player is (they don't see that part)
 function progressNote() {
-  const lines = { name: '①', male: '②', noble: '③', era: '④', gift: '⑤', leiHand: '⑥', apart: '⑦' };
+  const lines = { name: '①', male: '②', noble: '③', era: '④', gift: '⑤', leiHand: '⑥', writes: '⑦' };
   const done = Object.entries(lines).filter(([id]) => has(id)).map(([, n]) => n).join('');
   const stage = state.cleared ? '已通关' : state.stage === 'explore' ? (cond('full') ? '登记表已填满' : state.book ? '探索中' : '还没捡笔记本') : state.stage;
   return `${stage}；推完的线：${done || '无'}；推断 ${state.deds.length} 条；记忆 ${state.memories.length} 段；游戏内 ${Math.round(state.playT / 60)} 分钟`;
@@ -1012,7 +1012,7 @@ function progressNote() {
 }
 // what the game looked like when the feedback was written (the player doesn't see this)
 function feedbackSnapshot() {
-  const lines = { name: '①', male: '②', noble: '③', era: '④', gift: '⑤', leiHand: '⑥', apart: '⑦' };
+  const lines = { name: '①', male: '②', noble: '③', era: '④', gift: '⑤', leiHand: '⑥', writes: '⑦' };
   return {
     stage: state.stage, cleared: !!state.cleared, lang: LANG,
     where: zh(inCoffin() ? tr('棺里') : zoneOf(P.feet.x, P.feet.z)),
@@ -2591,7 +2591,7 @@ function use() {
   if (t.type === 'interact') { T.track('use', { w: zh(t.it.label) }); t.it.use(); }
   else if (t.type === 'artifact') {
     const id = t.item.id;
-    if (state.stage === 'revealed' && id === 'shao' && !carry.ladle) { carry.ladle = true; T.track('step', { s: 'ladle' }); t.root.visible = false; sfx('paper'); say([S.STEPS.ladle.line]); updateHint(); return; }
+    if (state.stage === 'revealed' && id === 'shao' && !carry.ladle) { carry.ladle = true; T.track('step', { s: 'ladle' }); t.root.visible = false; sfx('paper'); say(S.STEPS.ladle.lines); updateHint(); return; }
     if (state.stage === 'revealed' && id === 'mingciB' && !carry.card) { carry.card = true; T.track('step', { s: 'card' }); t.root.visible = false; sfx('paper'); say([S.STEPS.take.line]); updateHint(); return; }
     if (state.stage === 'revealed' && id === 'yantai') { useInkstone(); return; }
     lookCount[id] = (lookCount[id] || 0) + 1; T.track('look', { o: id, on: zh(t.item.name), k: lookCount[id], d: +lookDist.toFixed(2) });
@@ -2681,7 +2681,7 @@ async function useInkstone() {
     if (!carry.water) { say([S.STEPS.ink.dry]); return; }
     if (!carry.card) { say([S.STEPS.ink.noCard]); return; }
     if (!carry.washed) { say([S.STEPS.ink.unwashed]); return; }
-    sfx('grind'); carry.ink = true; T.track('step', { s: 'ink' }); updateHint(); await say([S.STEPS.ink.line]); return;
+    sfx('grind'); carry.ink = true; T.track('step', { s: 'ink' }); updateHint(); await say(S.STEPS.ink.lines); return;
   }
   if (!state.letter) { openLetter(); return; }
   openComposer();
