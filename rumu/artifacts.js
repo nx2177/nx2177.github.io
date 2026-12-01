@@ -433,7 +433,8 @@ export const CATALOGUE = [
     facts: ['个头比一般的铜钱大，锈得厉害。', '报告：甬道、耳室出铜钱 1 枚。'], cert: 'estimated',
     clues: [{ id: 'text', how: 'rub' }] },   // 11-22：抹掉泥锈就看清了，不用再放大
   // the bowl with the lattice band: report says one bowl has 雷 in ink on its base, without saying which; the game puts it here
-  { id: 'bo_ear', make: () => bo(true, 0.13, true), pos: [1.08, 0.04, 1.05], rot: 0, name: '青瓷钵', room: '甬道耳室',
+  // 12-01: moved down from the top shelf (0.04, hard to reach) to the second one
+  { id: 'bo_ear', make: () => bo(true, 0.13, true), pos: [1.08, -0.13, 0.97], rot: 0, name: '青瓷钵', room: '甬道耳室',
     facts: ['青瓷钵，口沿下一圈细花纹。', '报告：钵 4 件出于甬道、前室、前耳室、后室；其中一件底部墨书“雷”字（未说是哪一件，游戏放在这件上）。'], cert: 'estimated',
     clues: [{ id: 'base', how: 'side', n: DOWNN, dot: 0.4 },
       { id: 'rim', how: 'zoom', pts: RING(0.064, 0.04), n: 'radial', zoom: 0.55 }] },
