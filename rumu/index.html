@@ -206,6 +206,23 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outl
 .tut.insp { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 60; }
 @media (max-width: 700px) { .tut { font-size: 15px; padding: 8px 14px; } }
 @keyframes tutin { from { opacity: 0; transform: translate(-50%, -6px); } }
+/* 11-30: 卡住提示单独一条：金黄色，前面一个灯泡，一直留着，点 × 才走 */
+.tipbar { position: fixed; left: 50%; top: calc(58px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 39;
+  display: flex; align-items: flex-start; gap: 10px; width: max-content; max-width: min(720px, 92vw); box-sizing: border-box;
+  font: 600 16px/1.6 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", var(--font-body); color: #2a1a06;
+  background: linear-gradient(#f6d27a, #e9b44c); border: 1px solid #fbe3a0; border-radius: 10px; padding: 10px 10px 10px 14px;
+  box-shadow: 0 6px 26px rgba(0,0,0,.6), 0 0 0 3px rgba(233,180,76,.18); user-select: none; }
+.tipbar.in { animation: tipin .45s ease-out; }
+@keyframes tipin { from { opacity: 0; transform: translate(-50%, -10px); } 60% { box-shadow: 0 6px 26px rgba(0,0,0,.6), 0 0 0 9px rgba(233,180,76,.35); } }
+.tipbar.out { opacity: 0; transition: opacity .6s; }
+.tipbar svg { flex: none; width: 22px; height: 22px; margin-top: 1px; fill: #7a4a06; }
+.tipbar .tx { flex: 1; text-wrap: pretty; }
+.tipbar .x { flex: none; font: 500 18px/1 var(--font-body); color: #6a4008; background: none; border: 0; padding: 3px 6px; cursor: pointer; border-radius: 6px; }
+.tipbar .x:hover { background: rgba(255,255,255,.35); }
+@media (max-width: 560px) { .tipbar { top: calc(108px + env(safe-area-inset-top, 0px)); font-size: 15px; } }
+body:has(#memory:not([hidden])) .tipbar, body:has(#composer:not([hidden])) .tipbar, body:has(#ending:not([hidden])) .tipbar, body:has(#start:not([hidden])) .tipbar { display: none; }
+.tools #b-tip { display: inline-flex; align-items: center; gap: 4px; color: #f0c766; border-color: #b98a2e; }
+.tools #b-tip svg { width: 14px; height: 14px; fill: currentColor; }
 .say { position: fixed; left: 50%; bottom: calc(var(--sayB, 96px) + env(safe-area-inset-bottom, 0px));   /* lifted over the 操作 box when that is showing (--sayB set in renderTut) */ transform: translateX(-50%); z-index: 38; pointer-events: auto; cursor: pointer;
   font: 500 18px/1.65 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", var(--font-body); color: #fff; text-shadow: 0 1px 2px #000;
   width: max-content; min-width: min(380px, 86vw); max-width: min(760px, 90vw); text-align: center; transition: opacity .25s; text-wrap: balance;
@@ -310,6 +327,7 @@ canvas.memorytone { filter: sepia(.38) saturate(1.3) contrast(1.04); }
     <button id="b-lamp" aria-pressed="true" hidden>手电 (L)</button>
     <button id="b-wall" aria-pressed="false" hidden>移除封门砖 (F)</button>
     <label class="roof" id="roof-ctl" hidden>剖去券顶 <input type="range" id="roof" min="-0.2" max="1.8" step="0.01" value="1.05" aria-label="剖切高度"></label>
+    <button id="b-tip" hidden title="再看一眼提示"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2Zm-3 18h6v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-1Z"/></svg>提示</button>
     <button id="b-help">说明</button>
     <button id="b-fb">反馈</button>
     <button id="b-log" hidden>导出记录</button>
@@ -382,6 +400,7 @@ canvas.memorytone { filter: sepia(.38) saturate(1.3) contrast(1.04); }
 <div class="fade" id="fade"></div>
 <div class="caption" id="caption" hidden></div>
 <div class="say" id="say" hidden></div>
+<div class="tipbar" id="tip" hidden role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2Zm-3 18h6v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-1Z"/></svg><span class="tx" id="tip-t"></span><button class="x" id="tip-x" title="关掉提示" aria-label="关掉提示">×</button></div>
 <div class="taskhint" id="hint" hidden></div>
 <div class="tut" id="tut" hidden><b id="tut-l"></b><span id="tut-t"></span></div>
 <div class="achewhite" id="achewhite"></div>
@@ -2575,14 +2594,42 @@ async function finale() {
 // 卡住了：HINT_MINUTES 分钟没有新推断，“我的想法”自言自语一句，指向一件还没做完的事；同一件事一级比一级具体（设计 §一.5）
 function stuck() {
   const gap = (cond('full') ? S.HINT_MINUTES_END : S.HINT_MINUTES) * 60;
-  if (state.playT - Math.max(state.lastNew, state.lastHint) < gap || sayBusy()) return;
+  if (state.playT - Math.max(state.lastNew, state.lastHint) < gap) return;   // 11-30: 提示单独一条，不再等想法说完
   const topic = S.HINTS.find(h => !h.done.every(cond)); if (!topic) return;
   let lv = state.hintLv[topic.id] || 0;
+  if (lv >= topic.lv.length) return;   // 11-30: 最后一级说过就不再重复（一直留着，点掉了还能从工具栏的灯泡翻出来）
   while (lv < topic.lv.length - 1 && (topic.lv[lv].skip || []).length && topic.lv[lv].skip.every(cond)) lv++;
   lv = Math.min(lv, topic.lv.length - 1);
   state.hintLv[topic.id] = lv + 1; state.lastHint = state.playT; save(); T.track('hint', { id: topic.id, lv: lv + 1, t: zh(topic.lv[lv].t) });
-  say([topic.lv[lv].t]);
+  state.thoughts.push({ t: topic.lv[lv].t }); save();   // 笔记本“想法”里照旧留一份
+  tipShow(topic, lv + 1);
 }
+/* 11-30: 提示条。tip = 现在这条（state.tip 存着，刷新后灯泡还在）。三种走法：点 ×（灯泡留在工具栏）、事情做到了自己淡掉、新提示顶掉 */
+let tip = null;
+function tipShow(topic, lv, { again = false } = {}) {
+  const el = $('tip');
+  if (tip && !el.hidden) tipEnd('replaced');
+  tip = { topic, lv, at: performance.now() }; state.tip = { id: topic.id, lv };
+  $('tip-t').textContent = topic.lv[lv - 1].t;
+  el.classList.remove('out', 'in'); el.hidden = false; void el.offsetWidth; el.classList.add('in');
+  $('b-tip').hidden = true;
+  if (again) T.track('hintre', { id: topic.id, lv });
+}
+function tipEnd(how) {
+  if (!tip || $('tip').hidden) return;
+  T.track('hintx', { id: tip.topic.id, lv: tip.lv, s: Math.round((performance.now() - tip.at) / 100) / 10, how });
+  if (how === 'done') { const el = $('tip'); el.classList.add('out'); setTimeout(() => { if (el.classList.contains('out')) el.hidden = true; }, 650); }
+  else $('tip').hidden = true;
+}
+function tipCheck() {
+  if (tip && !state.tip) { tip = null; $('tip').hidden = true; $('b-tip').hidden = true; }   // 重新开始了
+  if (!tip && state.tip) { const t = S.HINTS.find(h => h.id === state.tip.id); if (t) { tip = { topic: t, lv: Math.min(state.tip.lv, t.lv.length), at: 0 }; $('b-tip').hidden = false; } else state.tip = null; }
+  if (tip && tip.topic.done.every(cond)) { tipEnd('done'); $('b-tip').hidden = true; tip = null; state.tip = null; }
+}
+$('tip').addEventListener('click', e => e.stopPropagation());
+$('tip').addEventListener('mousedown', e => e.stopPropagation());
+$('tip-x').onclick = e => { e.stopPropagation(); tipEnd('close'); if (tip) $('b-tip').hidden = false; };
+$('b-tip').onclick = e => { e.stopPropagation(); if (tip) tipShow(tip.topic, tip.lv, { again: true }); };
 const sayBusy = () => !$('say').hidden;
 // after the reveal the lacquer looks as it did when the tomb was closed: its own colours light up a little
 const LACQUER = ['erbei', 'tuopan1', 'ge1', 'shao', 'lian', 'zanhe', 'yantai'];
@@ -2840,6 +2887,7 @@ function frame() {
   }
   updateLid(dt);
   if (inspector.open) inspector.render(dt);
+  if (started && state.book) tipCheck();   // 11-30
   if (started && !cine && state.book && state.stage === 'explore' && !document.hidden && !overlayOpen()) { state.playT += dt; stuck(); }
   // v3.3: climbing back into the coffin for the last time without the water or the card — say so, don't stop him
   if (P.feet.x > 3.3 && !state.tut.includes('junction')) tutDid('rearIn');   // 11-28: got into the rear chamber
