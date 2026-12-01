@@ -199,8 +199,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outl
 .taskhint { position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 26; pointer-events: none;
   font: 600 14px var(--font-body); color: #1a1209; background: var(--lamp); padding: 8px 16px; box-shadow: 0 4px 18px rgba(0,0,0,.6); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .65; } }
-.tut { position: fixed; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom, 0px));   /* above the controls panel at the bottom left */ transform: translateX(-50%); z-index: 26; cursor: pointer; max-width: min(820px, 92vw);   /* 11-28: always at the bottom, as big as the thoughts */
+.tut { position: fixed; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom, 0px));   /* above the controls panel at the bottom left */ transform: translateX(-50%); z-index: 26; cursor: default; max-width: min(820px, 92vw);   /* 11-28: always at the bottom, as big as the thoughts */
   font: 500 18px/1.6 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", var(--font-body); color: #f3e7cf; background: rgba(20,14,8,.86); border: 2px solid rgba(232,170,90,.8); padding: 9px 18px; box-shadow: 0 6px 22px rgba(0,0,0,.55); animation: tutin .35s ease-out; }
+.tut { padding-right: 40px !important; }
+.tut .x { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font: 500 20px/1 var(--font-body); color: rgba(243,231,207,.75); background: none; border: 0; padding: 4px 6px; cursor: pointer; }   /* 11-30 */
+.tut .x:hover { color: #fff; }
 .tut b { color: #1a1209; background: var(--lamp); font-weight: 700; font-size: 14px; padding: 1px 7px; margin-right: 10px; vertical-align: 1px; }
 .tut.nbtip { z-index: 37; }
 .tut.insp { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 60; }
@@ -402,7 +405,7 @@ canvas.memorytone { filter: sepia(.38) saturate(1.3) contrast(1.04); }
 <div class="say" id="say" hidden></div>
 <div class="tipbar" id="tip" hidden role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2Zm-3 18h6v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-1Z"/></svg><span class="tx" id="tip-t"></span><button class="x" id="tip-x" title="关掉提示" aria-label="关掉提示">×</button></div>
 <div class="taskhint" id="hint" hidden></div>
-<div class="tut" id="tut" hidden><b id="tut-l"></b><span id="tut-t"></span></div>
+<div class="tut" id="tut" hidden><b id="tut-l"></b><span id="tut-t"></span><button class="x" id="tut-x" title="关掉" aria-label="关掉">×</button></div>
 <div class="achewhite" id="achewhite"></div>
 <button class="dedslip" id="dedslip" hidden></button>
 <div class="memory" id="memory" hidden role="dialog" aria-label="不属于我的记忆"><div class="m"><div class="eyebrow" id="mem-eb"></div><h3 id="mem-h"></h3><div class="pic" id="mem-pic"></div><div class="lines" id="mem-p" aria-live="polite"></div><div class="more" id="mem-more">点一下</div></div></div>
@@ -1183,14 +1186,12 @@ let opHow = '';   // the instruction of the operation on screen
 // 11-28: the thought box sits above the 操作 box whenever both are on screen
 function fitSay() { const el = $id('tut'); const r = el && !el.hidden ? el.getBoundingClientRect() : null;
   document.documentElement.style.setProperty('--sayB', r && r.height ? Math.max(96, Math.round(innerHeight - r.top + 12)) + 'px' : '96px'); }
-if ($id('tut')) { for (const ev of ['pointerdown', 'mousedown']) $id('tut').addEventListener(ev, e => e.stopPropagation()); $id('tut').addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); closeTut(); }); }
+if ($id('tut')) { for (const ev of ['pointerdown', 'mousedown']) $id('tut').addEventListener(ev, e => e.stopPropagation()); $id('tut').addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); if (e.target.closest('#tut-x')) closeTut(); }); }   // 11-30: 只有点 × 才关
 if ($id('tut')) { new MutationObserver(() => requestAnimationFrame(fitSay)).observe($id('tut'), { attributes: true, childList: true, subtree: true, characterData: true }); addEventListener('resize', fitSay); }
-// 11-29: an 操作 line can be clicked away, like a thought. A tutorial step or a how-to-look tip closed this way counts as done
+// 11-29: an 操作 line can be closed (11-30: only with its ×). A tutorial step or a how-to-look tip closed this way counts as done
 // and doesn't come back; the other lines (how to do the operation on screen, the guided steps) stay away until the page is reloaded.
 const tutClosed = new Set();
-// 11-29: an 操作 line also goes by itself after a while, as if clicked away
-const TUT_MS = 12000;
-setInterval(() => { const el = $id('tut'); if (el && !el.hidden && tutShown && performance.now() - tutSince > (el.classList.contains('insp') ? 5000 : TUT_MS)) closeTut(); }, 500);   // in the 放大镜: 5 s
+// 11-30: 不再自己走（顺子：没看清就没了）。一直留着，点 × 才走；那件事做到了自己消失
 function closeTut() {
   const el = $('tut'), id = tutShown; el.hidden = true; if (!id) return;
   if (S.TUTORIAL.some(x => x.id === id) || (id.startsWith('op-') && TIP_DONE[id.slice(3)])) { if (!state.tut.includes(id)) { state.tut.push(id); save(); } }
@@ -1217,7 +1218,6 @@ function renderTut() {
   if (picking && figNote && state.tutOn && !cine) x = { id: 'fig-note', t: S.FIG_GUIDE.pickNote };
   if (picking && regPick && !cine) x = { id: 'reg-pick', t: S.REG_GUIDE.items.some(i => state.seen.includes(i)) ? S.REG_GUIDE.pick : S.REG_GUIDE.pickAny };
   document.getElementById('i-side')?.classList.toggle('hl-on', x?.hlEl === 'i-side');
-  if (x && x.wait && tutShown === x.id && performance.now() - tutSince > x.wait * 1000) { state.tut.push(x.id); tutLog(x.id, 'done'); save(); return renderTut(); }
   if (x && tutClosed.has(x.id)) x = null;
   if (!x) { el.hidden = true; tutShown = null; return; }
   if (tutShown !== x.id) { tutShown = x.id; tutSince = performance.now(); $('tut-l').textContent = S.TUT_LABEL; $('tut-t').textContent = matchMedia('(pointer: coarse)').matches && x.touch ? x.touch : x.t; if (x.hl) highlight(x.hl); tutLog(x.id, 'show', $('tut-t').textContent); el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
@@ -2597,7 +2597,6 @@ function stuck() {
   if (state.playT - Math.max(state.lastNew, state.lastHint) < gap) return;   // 11-30: 提示单独一条，不再等想法说完
   const topic = S.HINTS.find(h => !h.done.every(cond)); if (!topic) return;
   let lv = state.hintLv[topic.id] || 0;
-  if (lv >= topic.lv.length) return;   // 11-30: 最后一级说过就不再重复（一直留着，点掉了还能从工具栏的灯泡翻出来）
   while (lv < topic.lv.length - 1 && (topic.lv[lv].skip || []).length && topic.lv[lv].skip.every(cond)) lv++;
   lv = Math.min(lv, topic.lv.length - 1);
   state.hintLv[topic.id] = lv + 1; state.lastHint = state.playT; save(); T.track('hint', { id: topic.id, lv: lv + 1, t: zh(topic.lv[lv].t) });

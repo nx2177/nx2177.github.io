@@ -1020,6 +1020,7 @@ export const EN = {
 "墓葬登记表 · ": "Tomb register · ",
 "再看一眼提示": "Show the hint again",
 "关掉提示": "Close the hint",
+"关掉": "Close",
 "提示": "Hint",
 "小肖记的": "Xiao's notes",
 "位置方向": "Location / orientation",
