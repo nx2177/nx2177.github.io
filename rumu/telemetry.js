@@ -2,7 +2,8 @@
 // 不记名字、不记 IP；玩家 ID 是浏览器里存的一个随机数。发不出去的先存在浏览器里，下次能发时补发；游戏照常玩。
 // v2（11-28）：玩家做一件事就记一条，没有心跳。时长靠每条事件带的“这次到现在真正在玩了几秒”（a），以及切走、发呆这些事件。
 const TRACK_TO = typeof location !== 'undefined' && new URLSearchParams(location.search).get('trackto');   // testing: send to a local collector
-const ENDPOINT = TRACK_TO || 'https://rumu-stats.nx2177.workers.dev';
+// 12-01: when the game is served by the collector itself (paid version), send to the same address; from GitHub Pages, to the Worker
+const ENDPOINT = TRACK_TO || (typeof location !== 'undefined' && location.protocol === 'https:' && !/github\.io$/.test(location.hostname) ? location.origin : 'https://rumu-stats.nx2177.workers.dev');
 const OFF = !TRACK_TO && (typeof location === 'undefined' || /[?&](dev|notrack)\b/.test(location.search) || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
 
 const rid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));

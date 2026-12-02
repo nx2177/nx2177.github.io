@@ -3235,7 +3235,8 @@ applyUnlocks();
 // Only a hash is kept here; to change the password, replace GATE with sha256('rumu|' + new password).
 const GATE = '6080f5d5426a3df02c5097227f3bc6492f52b6b6067d89296bf1ea20772ae499';
 const gateHash = async pw => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rumu|' + pw)))].map(b => b.toString(16).padStart(2, '0')).join('');
-let unlocked = DEV; try { unlocked ||= localStorage.getItem('rumu_gate') === GATE; } catch (e) {}
+// 12-01: served by our own server (rumu-stats Worker / rumu.eu.org), the server has already checked payment — no password here
+let unlocked = DEV || (location.protocol === 'https:' && !/github\.io$/.test(location.hostname)); try { unlocked ||= localStorage.getItem('rumu_gate') === GATE; } catch (e) {}
 {
   const pw = document.getElementById('pw');
   pw.hidden = unlocked;
