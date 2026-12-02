@@ -1,5 +1,17 @@
 // 英文版：中文原句 → 英文。由 i18n 的翻译表生成；改英文直接改这里就行（键必须和中文原句一字不差）。
 export const EN = {
+"回到墓里": "Back into the tomb",
+"回到档案": "Back to the archive",
+"分享": "Share",
+"正在画海报…": "Drawing the poster…",
+"想说的话": "Your message",
+"我在古墓很想你": "Missing you, from an ancient tomb.",
+"保存图片": "Save image",
+"复制文字和链接": "Copy message and link",
+"在微信里：长按海报保存，或者直接发给朋友。": "In WeChat: long-press the poster to save it, or send it to a friend.",
+"复制好了。": "Copied.",
+"复制不了，可以手动选中上面的字。": "Couldn't copy; select the text above by hand.",
+"扫码进墓": "Scan to enter the tomb",
 "鋽便是那只瓠，大而无用。": "I was that gourd: big, and of no use.",
 "那一回，我没答上来。": "That time, I had no answer.",
 "这是小肖自己的事，和墓里的东西说不到一块去。": "That's Xiao's own business. It has nothing to do with what's in the tomb.",

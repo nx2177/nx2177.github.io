@@ -312,6 +312,16 @@ body:has(#memory:not([hidden])) .tipbar, body:has(#composer:not([hidden])) .tipb
 .ending table.recon th { font-weight: 600; color: #6b5a40; }
 .ending .fic { background: #ebe1cb; padding: 14px 16px; line-height: 1.75; font-size: 14px; }
 .ending .row { display: flex; gap: 10px; flex-wrap: wrap; }
+/* 12-01：通关以后回到墓里，什么都不用做 */
+body.free #tut, body.free #hint, body.free #i-side, body.free #b-tip, body.free #b-lamp { display: none !important; }
+/* 12-01：分享海报 */
+#share { position: fixed; inset: 0; z-index: 85; background: rgba(8,7,6,.92); display: flex; align-items: center; justify-content: center; gap: 28px; padding: 24px; flex-wrap: wrap; overflow-y: auto; }
+#share img { height: min(78vh, 900px); max-width: 90vw; object-fit: contain; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+#share .side { width: min(320px, 90vw); display: flex; flex-direction: column; gap: 12px; color: var(--bone); font: 14px/1.6 var(--font-body); }
+#share h3 { margin: 0; font: 600 18px var(--font-display); }
+#share textarea { font: 16px/1.5 var(--font-body); color: var(--bone); background: rgba(14,12,10,.8); border: 1px solid var(--line); padding: 10px; resize: vertical; min-height: 70px; }
+#share .row { display: flex; gap: 10px; flex-wrap: wrap; }
+#share .note { color: var(--dust, #9c8f7a); font-size: 13px; }
 .ending button.ghost { font: 500 14px var(--font-body); background: transparent; color: #2c241a; border: 1px solid #b9a888; padding: 10px 18px; cursor: pointer; }
 .whitecard { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 25; display: flex; flex-direction: column; align-items: center; gap: 18px; pointer-events: none; transition: opacity 1s; }
 .whitecard .slip2 { writing-mode: vertical-rl; font: 34px/1.3 var(--font-brush); color: #0d0906; background: linear-gradient(90deg, #6b4a30, #8a6444 40%, #6e4c32); padding: 20px 14px; min-height: 420px; transition: filter 4s, opacity 4s; }
@@ -353,6 +363,7 @@ canvas.memorytone { filter: sepia(.38) saturate(1.3) contrast(1.04); }
     <button id="b-wall" aria-pressed="false" hidden>移除封门砖 (F)</button>
     <label class="roof" id="roof-ctl" hidden>剖去券顶 <input type="range" id="roof" min="-0.2" max="1.8" step="0.01" value="1.05" aria-label="剖切高度"></label>
     <button id="b-tip" hidden title="再看一眼提示"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2Zm-3 18h6v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-1Z"/></svg>提示</button>
+    <button id="b-out" hidden>回到档案</button>
     <button id="b-help">说明</button>
     <button id="b-fb">反馈</button>
     <button id="b-log" hidden>导出记录</button>
@@ -377,6 +388,7 @@ canvas.memorytone { filter: sepia(.38) saturate(1.3) contrast(1.04); }
   </div>
   <div class="picker" id="picker" hidden></div>
 </div>
+<div id="share" hidden></div>
 <div class="sheet-wrap" id="start">
   <div class="sheet">
     <div>
@@ -447,6 +459,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { buildArtifacts, SOURCE_NOTE, BRUSH, LISHU, cardPicture, cardLayout, CARD_H } from './artifacts.js';
 import { writeChar } from './brushwrite.js';
+import { qrMatrix } from './qr.js';
 import * as S from './story.js';
 import { LANG, isEN, tr, trSvg, selfEN, gloss, setLang, missing, zh } from './lang.js';
 import { kindOf } from './story.js';
@@ -1816,7 +1829,7 @@ function artifactVerb(a) {
 
 /* ---------- 我的想法 when you first see a thing clearly, and what seeps in after a memory ---------- */
 function lookedAt(it, again = false) {   // again: taken up on its own, so its thought is said again; brought in to compare: only the first time
-  if (!it || state.stage === 'dark') return;
+  if (!it || state.stage === 'dark' || free) return;   // 12-01: back in the tomb after the end, nothing is said
   const tk0 = S.THOUGHT_SHARE[it.id] || it.id;
   if (S.THOUGHTS[tk0] && (again || !state.thoughtSeen.includes(tk0))) sayFresh();
   const lines = [];
@@ -2600,7 +2613,7 @@ function pickPage(id) {
   if (state.book) { notebook.open(id, 'pickup'); if (S.PAGE_PICK[id]) pickThought = S.PAGE_PICK[id]; } else say([tr('像是从哪本笔记里掉出来的。')]);
 }
 function useWater() {
-  if (state.stage === 'revealed') {   // v3.3: washing the card and filling the ladle happen here, in either order (two presses of E)
+  if (state.stage === 'revealed' && !free) {   // v3.3: washing the card and filling the ladle happen here, in either order (two presses of E)
     if (carry.card && !carry.washed) { carry.washed = true; T.track('step', { s: 'wash' }); sfx('water'); rootOf('mingciB')?.redraw('washed'); say(S.STEPS.wash.lines); updateHint(); return; }
     if (!carry.ladle) { say([S.STEPS.water.noLadle]); return; }
     if (!carry.water) { carry.water = true; T.track('step', { s: 'water' }); sfx('water'); say([S.STEPS.water.line]); updateHint(); return; }
@@ -2623,6 +2636,7 @@ function nextStep() {   // the one thing left to do after the reveal (design §�
   return T.card.hint;
 }
 function updateHint() {
+  if (free) { $('hint').hidden = true; return; }
   const el = $('hint'), key = coarse ? tr('点「查看/推」') : tr('按 E ');
   const msg = !state.torch ? tr('地上有一支手电 · ') + key + tr('拾起') : !state.book ? tr('旁边还有一本笔记本 · ') + key + tr('拾起') : state.stage === 'revealed' ? nextStep() : '';
   el.textContent = msg; el.hidden = !msg || mode !== 'fp' || !started || cine;
@@ -2638,9 +2652,10 @@ function use() {
   if (t.type === 'interact') { T.track('use', { w: zh(t.it.label) }); t.it.use(); }
   else if (t.type === 'artifact') {
     const id = t.item.id;
-    if (state.stage === 'revealed' && id === 'shao' && !carry.ladle) { carry.ladle = true; T.track('step', { s: 'ladle' }); t.root.visible = false; sfx('paper'); say(S.STEPS.ladle.lines); updateHint(); return; }
-    if (state.stage === 'revealed' && id === 'mingciB' && !carry.card) { carry.card = true; T.track('step', { s: 'card' }); t.root.visible = false; sfx('paper'); say([S.STEPS.take.line]); updateHint(); return; }
-    if (state.stage === 'revealed' && id === 'yantai') { useInkstone(); return; }
+    if (free) { /* 12-01: after the end, things are only looked at */ }
+    else if (state.stage === 'revealed' && id === 'shao' && !carry.ladle) { carry.ladle = true; T.track('step', { s: 'ladle' }); t.root.visible = false; sfx('paper'); say(S.STEPS.ladle.lines); updateHint(); return; }
+    else if (state.stage === 'revealed' && id === 'mingciB' && !carry.card) { carry.card = true; T.track('step', { s: 'card' }); t.root.visible = false; sfx('paper'); say([S.STEPS.take.line]); updateHint(); return; }
+    else if (state.stage === 'revealed' && id === 'yantai') { useInkstone(); return; }
     lookCount[id] = (lookCount[id] || 0) + 1; T.track('look', { o: id, on: zh(t.item.name), k: lookCount[id], d: +lookDist.toFixed(2) });
     inspector.show(t); tutDid('inspect');
   } else if (t.type === 'lid') pushLid(t.point);
@@ -2860,12 +2875,99 @@ function ending(at = 'epi') {
       <div class="fic">${S.FICTION_NOTE.map(t => `<p>${t}</p>`).join('')}</div>
       ${reconstructionNotes()}
       <p>${tr('第三人称视角已解锁：再走一遍时，按 V 可以看见镜中那个人的样子。')}</p>
-      <div class="row"><button id="e-again">${tr('再走一遍')}</button><button class="ghost" id="e-epi">${tr('回到尾声')}</button></div></div>`;
+      <div class="row"><button id="e-free">${tr('回到墓里')}</button><button id="e-share">${tr('分享')}</button><button class="ghost" id="e-again">${tr('再走一遍')}</button><button class="ghost" id="e-epi">${tr('回到尾声')}</button></div></div>`;
+    $('e-free').onclick = enterTomb; $('e-share').onclick = openShare;
     $('e-again').onclick = () => { T.track('again'); T.setWhy('again'); state = { ...fresh(), cleared: true }; save(); location.reload(); };
     $('e-epi').onclick = showEpi; el.scrollTop = 0;
   };
   if (at === 'arch') showArch(); else showEpi();
   $('fade').classList.remove('on', 'white');
+}
+
+/* ---------- 12-01: after the end — back into the tomb, and a poster to share ---------- */
+let free = false, freeT0 = 0;
+const freeRooms = new Set();
+function openDoorway() {   // the morning as the dawn left it: the heap dug away, the doorway full of light
+  looseEarth.visible = false; rubble.visible = false; if (wallMesh) wallMesh.visible = false;
+  scene.traverse(o => { if (o.name === 'Yongdao_Gate_Outer') o.visible = false; });
+  lightWall.visible = true; lightWall.material.opacity = 1; dawnGlow.visible = true; dawnGlow.material.opacity = 0.45; dawnLight.intensity = 3.2;
+  if (xiao) xiao.visible = false;
+  const t0 = performance.now(); dawnPaint = () => paintDawn((performance.now() - t0) / 1000, 1);
+  buildCollider();
+}
+function enterTomb() {
+  T.track('free'); free = true; freeT0 = performance.now(); freeRooms.clear(); document.body.classList.add('free');
+  $('ending').hidden = true; $('hud').hidden = false; $('b-out').hidden = false; sayStop(); cine = false;
+  if (state.stage !== 'revealed') state.stage = 'revealed';
+  applyLighting(); brightenLacquer(true); openDoorway();
+  P.feet.set(1.98, -0.06, 0.14); P.stance = 'stand'; P.height = Math.min(P.tall, headroom(1.98, -0.06, 0.14) - 0.06); P.eye = P.feet.y + P.height - 0.1;
+  P.yaw = Math.PI / 2; P.pitch = -0.02; P.vel.set(0, 0, 0);
+  setMode('fp'); updateHint(); lockPointer();
+}
+function leaveTomb() {
+  if (!free) return;
+  T.track('freex', { s: Math.round((performance.now() - freeT0) / 1000), rooms: [...freeRooms] });
+  free = false; document.body.classList.remove('free'); $('b-out').hidden = true;
+  if (inspector.open) inspector.close(); if (notebook.isOpen) notebook.close(); if (document.pointerLockElement) document.exitPointerLock();
+  ending('arch');
+}
+$('b-out').onclick = leaveTomb;
+const SHARE_URL = 'https://nx2177.github.io/rumu/';
+async function makePoster() {
+  const W = 1080, H = 1620, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  try { await document.fonts.ready; } catch (e) { /* draw with what there is */ }
+  const css = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+  const DISPLAY = css('--font-display'), KAI = css('--font-kai'), BODY = css('--font-body'), LAMP = '#e0a24a', BONE = '#ece5d8';
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#15110d'); bg.addColorStop(1, '#090807'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  // the title and the four lines of the start sheet
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  if (isEN) { g.font = `900 92px ${DISPLAY}`; const a = 'Into the ', b = 'Tomb', wa = g.measureText(a).width, wb = g.measureText(b).width; g.textAlign = 'left'; g.fillStyle = BONE; g.fillText(a, (W - wa - wb) / 2, 190); g.fillStyle = LAMP; g.fillText(b, (W - wa - wb) / 2 + wa, 190); g.textAlign = 'center'; }
+  else { g.font = `900 150px ${DISPLAY}`; const wa = g.measureText('入').width; g.textAlign = 'left'; const x0 = W / 2 - wa - 12; g.fillStyle = BONE; g.fillText('入', x0, 210); g.fillStyle = LAMP; g.fillText('墓', x0 + wa + 24, 210); g.textAlign = 'center'; }
+  const lines = isEN ? [['You wake up in a tomb ', ['a thousand years old'], '.'], ['All you have is a flashlight and a notebook.'], ['Whose tomb is this?'], ['And who are ', ['you'], '?']]
+    : [['你在一座', ['千年古墓'], '里醒来。'], ['身边只有一支手电、一本笔记。'], ['墓主人是谁？'], [['你'], '，又是谁？']];
+  g.font = `${isEN ? 38 : 46}px ${KAI}`;
+  lines.forEach((parts, i) => {
+    const y = 330 + i * (isEN ? 66 : 76), segs = parts.map(p => Array.isArray(p) ? { t: p[0], hi: true } : { t: p, hi: false });
+    const fontOf = s => `${s.hi ? '700 ' : ''}${isEN ? 38 : 46}px ${KAI}`;
+    const widths = segs.map(s => { g.font = fontOf(s); return g.measureText(s.t).width; }); let x = (W - widths.reduce((a, b) => a + b, 0)) / 2;
+    g.textAlign = 'left'; segs.forEach((s, j) => { g.font = fontOf(s); g.fillStyle = s.hi ? LAMP : BONE; g.fillText(s.t, x, y); x += widths[j]; }); g.textAlign = 'center';
+  });
+  // the picture: from the front chamber, the doorway in the morning (no name, no face: nothing given away)
+  const saved = { p: camera.position.clone(), r: camera.rotation.clone() };
+  openDoorway(); paintDawn(6, 1);
+  camera.position.set(1.98, -0.06 + Math.min(P.tall, headroom(1.98, -0.06, 0.14) - 0.06) - 0.1, 0.14); camera.rotation.set(-0.02, Math.PI / 2, 0, 'YXZ'); camera.updateMatrixWorld();
+  drawFrame();
+  const src = renderer.domElement, iw = W - 120, ih = 700, sx = src.width, sy = src.height, k = Math.max(iw / sx, ih / sy), cw = iw / k, ch = ih / k;
+  g.save(); g.beginPath(); g.rect(60, 600, iw, ih); g.clip();
+  g.drawImage(src, (sx - cw) / 2, (sy - ch) / 2, cw, ch, 60, 600, iw, ih);
+  const vg = g.createRadialGradient(W / 2, 950, 120, W / 2, 950, 620); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = vg; g.fillRect(60, 600, iw, ih);
+  g.restore(); g.strokeStyle = 'rgba(236,229,216,.18)'; g.lineWidth = 2; g.strokeRect(60, 600, iw, ih);
+  camera.position.copy(saved.p); camera.rotation.copy(saved.r);
+  // the address and a QR code
+  const m = qrMatrix(SHARE_URL), n = m.length, qs = 190, cell = qs / (n + 8), qx = W - 60 - qs, qy = 1360;
+  g.fillStyle = '#f4efe4'; g.fillRect(qx, qy, qs, qs); g.fillStyle = '#111';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m[y][x]) g.fillRect(qx + (x + 4) * cell, qy + (y + 4) * cell, Math.ceil(cell), Math.ceil(cell));
+  g.textAlign = 'left'; g.fillStyle = BONE; g.font = `600 40px ${isEN ? DISPLAY : KAI}`; g.fillText(tr('扫码进墓'), 60, 1430);
+  g.fillStyle = 'rgba(236,229,216,.6)'; g.font = `28px ${BODY}`; g.fillText(SHARE_URL.replace('https://', ''), 60, 1490);
+  return c;
+}
+async function openShare() {
+  T.track('share');
+  const el = $('share'); el.innerHTML = `<div class="side"><h3>${tr('正在画海报…')}</h3></div>`; el.hidden = false;
+  const cv = await makePoster(), blob = await new Promise(r => cv.toBlob(r, 'image/png')), url = URL.createObjectURL(blob);
+  const file = new File([blob], 'rumu.png', { type: 'image/png' });
+  const wx = /MicroMessenger/i.test(navigator.userAgent), canShare = !wx && navigator.canShare?.({ files: [file] });
+  el.innerHTML = `<img alt="" src="${url}"><div class="side"><h3>${tr('分享')}</h3>
+    <label>${tr('想说的话')}</label><textarea id="sh-text">${tr('我在古墓很想你')}</textarea>
+    <div class="row">${canShare ? `<button class="act" id="sh-go">${tr('分享')}</button>` : ''}<button id="sh-save">${tr('保存图片')}</button><button id="sh-copy">${tr('复制文字和链接')}</button><button class="ghost" id="sh-x">${tr('关闭')}</button></div>
+    ${wx ? `<p class="note">${tr('在微信里：长按海报保存，或者直接发给朋友。')}</p>` : ''}<p class="note" id="sh-msg"></p></div>`;
+  const text = () => ($('sh-text').value.trim() || tr('我在古墓很想你')) + ' ' + SHARE_URL;
+  const done = how => T.track('sharex', { how, t: $('sh-text').value.slice(0, 80) });
+  if (canShare) $('sh-go').onclick = async () => { try { await navigator.share({ files: [file], text: text() }); done('system'); } catch (e) { /* the player closed the sheet */ } };
+  $('sh-save').onclick = () => { const a = document.createElement('a'); a.href = url; a.download = 'rumu.png'; a.click(); done('save'); };
+  $('sh-copy').onclick = async () => { try { await navigator.clipboard.writeText(text()); $('sh-msg').textContent = tr('复制好了。'); done('copy'); } catch (e) { $('sh-msg').textContent = tr('复制不了，可以手动选中上面的字。'); } };
+  $('sh-x').onclick = () => { el.hidden = true; URL.revokeObjectURL(url); };
+  $('sh-text').addEventListener('keydown', e => e.stopPropagation());
 }
 
 /* ---------- opening ---------- */
@@ -2951,7 +3053,7 @@ function frame() {
     if (climbMs > 450 && now > msgUntil) { const mk = P.climbSide ? 'climbSide' : P.runUp ? 'climbRun' : coarse ? 'climbFailTouch' : 'climbFail'; toast(S.MOVE_MSG[mk], 4200); msgUntil = now + 4400; climbMs = 0; T.track('climb', { ok: false, m: mk, run: !!P.runUp }); }
     P.lowAhead = false;
     document.getElementById('zone').textContent = zoneOf(P.feet.x, P.feet.z);
-    { const r = roomNow(); if (r !== roomNew) { roomNew = r; roomSince = now; } else if (r !== roomAt && now - roomSince > 500) { if (roomAt) T.track('room', { from: roomAt, to: r }); roomAt = r; } }
+    { const r = roomNow(); if (r !== roomNew) { roomNew = r; roomSince = now; } else if (r !== roomAt && now - roomSince > 500) { if (roomAt) T.track('room', { from: roomAt, to: r }); roomAt = r; if (free) freeRooms.add(r); } }
     if (P.canClimb) { hintT += dt; if (hintT > 0.6 && performance.now() > msgUntil) { toast(S.MOVE_MSG.canClimb); hintT = -2; } } else if (hintT > 0) hintT = 0;
     document.getElementById('meta').textContent = `X ${P.feet.x.toFixed(2)} m · ${tr('身体高度')} ${P.height.toFixed(2)} m · ${stance}`;
   }
@@ -2964,6 +3066,7 @@ function frame() {
   if (state.lidOpen && inCoffin() && P.feet.y < 0.4 && !state.tut.includes('lidIn')) tutDid('lidIn');
   { const inC = inCoffin(); if (inC && !wasInCoffin && state.stage === 'revealed') T.track('step', { s: 'intoCoffin', ladle: carry.ladle, water: carry.water, card: carry.card, washed: carry.washed }); if (inC && !wasInCoffin && state.stage === 'revealed' && carry.ladle && !carry.ink) { const l = !carry.water ? S.STEPS.ink.dry : !carry.card ? S.STEPS.ink.noCard : !carry.washed ? S.STEPS.ink.unwashed : ''; if (l) say([l]); } wasInCoffin = inC; }
   // full-screen paper overlays hide the tomb: skip drawing it (saves battery on phones)
+  if (free && P.feet.x < 0.4 && !cine) leaveTomb();   // walked out into the morning
   if (dawnPaint) dawnPaint();
   if (!(notebook.isOpen || !$('memory').hidden || !$('ending').hidden || !$('composer').hidden)) { drawFrame(); adaptRes(); } else perf.n = 0;
 }
