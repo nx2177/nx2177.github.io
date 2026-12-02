@@ -1,5 +1,11 @@
 // 英文版：中文原句 → 英文。由 i18n 的翻译表生成；改英文直接改这里就行（键必须和中文原句一字不差）。
 export const EN = {
+"一个字一张描图纸：按住鼠标，在登记表的“雷”和“鋽”上来回描，把两个字分别描下来": "One sheet of tracing paper per character: hold the mouse and rub over 雷 and 鋽 on the register to trace each of them",
+"名刺上这两个字是竖着写的：把描好的“雷”“鋽”分别拖到名刺上的那个字上，对准": "On the name card the two characters run top to bottom: drag the traced 雷 and 鋽 each onto its character on the card and line them up",
+"包里有描图纸。先把表上这两个字描下来。": "There's tracing paper in the bag. First trace these two characters off the register.",
+"描下来了。名刺上这两个字是竖着写的，一个一个对。": "Traced. On the name card they are written top to bottom — I'll match them one at a time.",
+"登记表 · 姓名籍贯": "Register · Name and home",
+
 "回到墓里": "Back into the tomb",
 "回到档案": "Back to the archive",
 "分享": "Share",

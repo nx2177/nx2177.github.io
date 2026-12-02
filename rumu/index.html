@@ -167,6 +167,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--lamp); outl
 .strip { background: rgba(240,230,205,.92); border: 1px dashed #8a6a3a; padding: 4px; }
 .tracewrap { position: relative; }
 .tracer { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; }
+.regline { background: #efe6cf; color: #1c140c; padding: 14px 18px 18px; box-shadow: 0 10px 30px rgba(0,0,0,.7); }
+.regline .lbl2 { font: 12px var(--font-body); color: #7a6a52; margin-bottom: 8px; }
+.regtext { display: flex; align-items: center; }
+.regch { font-family: "LeiLishu", var(--font-kai); color: rgba(18,12,8,.9); line-height: 1; }
+.regcell { position: relative; display: inline-block; }
+.regcell canvas { position: absolute; left: 0; top: 0; }
+.tsheet { box-shadow: 0 0 0 1px rgba(224,162,74,.0); animation: hlpulse 1.1s ease-in-out infinite; }
 .tracer.ok { filter: drop-shadow(0 0 8px rgba(255,200,120,.9)); }
 .rotbtn { font: 600 18px var(--font-body); color: var(--bone); background: rgba(26,23,20,.9); border: 1px solid var(--line); width: 44px; height: 44px; cursor: pointer; }
 .picker { position: fixed; z-index: 22; right: max(16px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); width: min(380px, 92vw); max-height: 84vh;
@@ -2272,29 +2279,69 @@ const OPS_UI = {
       sayFresh(); say([S.OPS.pattern[k] || S.OPS.pattern.none]); opDrop('lattice', k, false); return false;
     });
   },
-  trace(board, row, ctx, done) {    // 6.2: the register's 雷鋽 as tracing paper laid over the card's 雷鋽
-    const s = 0.62, pic = cardPicture('A', { scale: s });
-    const tracer = cardPicture('A', { scale: s, wood: false, only: [2, 3], color: [150, 40, 20], alpha: 0.72 });
-    const gl = cardLayout('A').slice(2, 4), cx = (CARD_H - gl[0].y) * s, cy = (gl[0].x + (gl[1].x + gl[1].size - gl[0].x) / 2) * s;
-    const tg = tracer.getContext('2d'); tg.setTransform(1, 0, 0, 1, 0, 0); tg.globalCompositeOperation = 'destination-over'; tg.fillStyle = 'rgba(250,244,226,.38)';
-    tg.fillRect(cx - 60 * s, cy - 110 * s, 120 * s, 220 * s); tg.strokeStyle = 'rgba(140,120,90,.5)'; tg.strokeRect(cx - 60 * s, cy - 110 * s, 120 * s, 220 * s);
-    tracer.className = 'tracer'; tracer.style.transformOrigin = `${cx}px ${cy}px`;
-    const wrapC = mk('div', 'cardpic tracewrap'); wrapC.append(pic, tracer);
-    let dx = -120, dy = 90, rot = 16, ok = false;
-    const put = () => { tracer.style.transform = `translate(${dx}px,${dy}px) rotate(${rot}deg)`; };
-    const check = () => { if (!ok && Math.abs(dx) < 7 && Math.abs(dy) < 7 && Math.abs(rot) < 3.5) { ok = true; dx = dy = rot = 0; tracer.style.transition = 'transform .4s'; put(); tracer.classList.add('ok'); sfx('brush'); setTimeout(() => done(true), 1400); } };
-    put();
-    let d = null;
-    tracer.style.touchAction = 'none'; tracer.style.cursor = 'grab';
-    tracer.addEventListener('pointerdown', e => { if (ok) return; e.preventDefault(); tracer.setPointerCapture(e.pointerId); d = [e.clientX, e.clientY, dx, dy]; });
-    tracer.addEventListener('pointermove', e => { if (!d) return; dx = d[2] + e.clientX - d[0]; dy = d[3] + e.clientY - d[1]; put(); });
-    const up = () => { if (!d) return; d = null; check(); lastSaid = ''; opDrop('tracer', `${Math.round(dx)},${Math.round(dy)},${rot}°`, ok); };
-    tracer.addEventListener('pointerup', up); tracer.addEventListener('pointercancel', up);
-    wrapC.addEventListener('wheel', e => { e.preventDefault(); if (ok) return; rot += e.deltaY > 0 ? 1.5 : -1.5; put(); check(); }, { passive: false });
-    const rl = mk('button', 'rotbtn', '⟲'), rr = mk('button', 'rotbtn', '⟳');
-    rl.onclick = () => { if (!ok) { rot -= 1.5; put(); check(); } }; rr.onclick = () => { if (!ok) { rot += 1.5; put(); check(); } };
-    const tray = mk('div', 'tray'); tray.append(mk('div', 'lbl', tr('转一转')), rl, rr);
-    board.append(wrapC, tray);
+  trace(board, row, ctx, done) {    // 6.2, 12-01: first trace 雷 and 鋽 off the register (one small sheet each), then lay each on the card, where they stand in a column
+    const s = 0.62, F = 66 * s, G = Math.round(F * 1.35), RED = 'rgba(150,40,20,.85)';
+    const glyph = (ch, color) => { const c = document.createElement('canvas'); c.width = c.height = G; const g = c.getContext('2d');
+      g.fillStyle = color; g.font = `${F}px ${LISHU}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, G / 2, G / 2); return c; };
+    const CH = ['雷', '鋽'], AT = cardLayout('A').slice(2, 4);
+    say([S.OPS.trace.start]);
+    // ---- 1. the register line, with a sheet of tracing paper on each of the two characters
+    const regW = mk('div', 'regline'); regW.append(mk('div', 'lbl2', tr('登记表 · 姓名籍贯')));
+    const line = mk('div', 'regtext'); regW.append(line);
+    const sheets = [];
+    for (const ch of [...'鄱阳人，雷鋽，字仲處']) {
+      const i = CH.indexOf(ch);
+      if (i < 0) { const sp = mk('span', 'regch', ch); sp.style.fontSize = F + 'px'; line.append(sp); continue; }
+      const cell = mk('span', 'regcell'); cell.style.width = cell.style.height = G + 'px';
+      const ink = glyph(ch, 'rgba(18,12,8,.9)'), sheet = document.createElement('canvas'); sheet.width = sheet.height = G; sheet.className = 'tsheet';
+      const mask = document.createElement('canvas'); mask.width = mask.height = G;
+      const full = glyph(ch, RED), fd = full.getContext('2d').getImageData(0, 0, G, G).data; let total = 0; for (let k = 3; k < fd.length; k += 4) if (fd[k] > 60) total++;
+      const S1 = { ch, sheet, mask, full, total, done: false };
+      const paint = () => { const g = sheet.getContext('2d'); g.clearRect(0, 0, G, G); g.fillStyle = 'rgba(250,244,226,.42)'; g.fillRect(0, 0, G, G);
+        g.save(); g.drawImage(full, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0); g.restore();
+        g.strokeStyle = S1.done ? 'rgba(224,162,74,.9)' : 'rgba(140,120,90,.55)'; g.lineWidth = S1.done ? 2 : 1; g.strokeRect(0.5, 0.5, G - 1, G - 1); };
+      S1.paint = paint; paint();
+      cell.append(ink, sheet); line.append(cell); sheets.push(S1);
+    }
+    const covered = S1 => { const md = S1.mask.getContext('2d').getImageData(0, 0, G, G).data, fd = S1.full.getContext('2d').getImageData(0, 0, G, G).data; let n = 0;
+      for (let k = 3; k < fd.length; k += 4) if (fd[k] > 60 && md[k] > 0) n++; return n / Math.max(1, S1.total); };
+    let scrub = false, stage = 1;
+    const at = e => { for (const S1 of sheets) { const r = S1.sheet.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return [S1, (e.clientX - r.left) * G / r.width, (e.clientY - r.top) * G / r.height]; } return null; };
+    const rub = e => { const h = at(e); if (!h) return; const [S1, x, y] = h; if (S1.done) return;
+      const g = S1.mask.getContext('2d'); g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, G * 0.075, 0, 7); g.fill(); S1.paint();
+      if (covered(S1) > 0.72) { S1.done = true; g.fillRect(0, 0, G, G); S1.paint(); sfx('brush'); opDrop('trace-' + S1.ch, 'traced', true);
+        if (sheets.every(q => q.done)) { stage = 0; say([S.OPS.trace.lifted]); setTimeout(stage2, 1300); } } };
+    regW.style.touchAction = 'none'; regW.style.cursor = 'crosshair';
+    regW.addEventListener('pointerdown', e => { if (stage !== 1) return; e.preventDefault(); scrub = true; regW.setPointerCapture(e.pointerId); rub(e); });
+    regW.addEventListener('pointermove', e => { if (scrub) rub(e); });
+    const stop = () => { scrub = false; }; regW.addEventListener('pointerup', stop); regW.addEventListener('pointercancel', stop);
+    board.append(regW);
+    // ---- 2. the card, and the two traced sheets to lay on its 雷 and 鋽
+    function stage2() {
+      stage = 2; opHow = S.OPS.trace.how2; renderTut();
+      board.innerHTML = '';
+      const pic = cardPicture('A', { scale: s }), wrapC = mk('div', 'cardpic tracewrap'); wrapC.append(pic);
+      const target = q => [(CARD_H - q.y) * s, (q.x + q.size / 2) * s];   // centre of the glyph on the upright picture
+      let left = 2;
+      AT.forEach((q, i) => {
+        const [tx, ty] = target(q), t = glyph(CH[i], RED), g = t.getContext('2d');
+        g.globalCompositeOperation = 'destination-over'; g.fillStyle = 'rgba(250,244,226,.42)'; g.fillRect(0, 0, G, G); g.strokeStyle = 'rgba(140,120,90,.55)'; g.strokeRect(0.5, 0.5, G - 1, G - 1);
+        t.className = 'tracer'; t.style.left = (tx - G / 2) + 'px'; t.style.top = (ty - G / 2) + 'px';
+        let dx = -150 - i * 20, dy = 120 + i * 140, ok = false, d = null;
+        const put = () => { t.style.transform = `translate(${dx}px,${dy}px)`; };
+        put(); t.style.touchAction = 'none'; t.style.cursor = 'grab';
+        t.addEventListener('pointerdown', e => { if (ok) return; e.preventDefault(); t.setPointerCapture(e.pointerId); d = [e.clientX, e.clientY, dx, dy]; });
+        t.addEventListener('pointermove', e => { if (!d) return; dx = d[2] + e.clientX - d[0]; dy = d[3] + e.clientY - d[1]; put(); });
+        const up = () => { if (!d) return; d = null; lastSaid = '';
+          if (Math.abs(dx) < 9 && Math.abs(dy) < 9) { ok = true; dx = dy = 0; t.style.transition = 'transform .4s'; put(); t.classList.add('ok'); sfx('brush'); left--;
+            if (!left) setTimeout(() => done(true), 1400); }
+          opDrop('tracer-' + CH[i], `${Math.round(dx)},${Math.round(dy)}`, ok); };
+        t.addEventListener('pointerup', up); t.addEventListener('pointercancel', up);
+        wrapC.append(t);
+      });
+      board.append(wrapC);
+    }
   },
 };
 
